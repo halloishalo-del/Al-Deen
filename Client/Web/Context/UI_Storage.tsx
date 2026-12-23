@@ -22,6 +22,8 @@ import {
   Default_Page_Transition_Configuration,
   Default_Page_Transition_Type,
 } from "@Web/Component/UI/Page_Transition/Preset/Default";
+import { Navigation_Items as Primary_Navigation_Items } from "@Web/Component/UI/Page/Navigation";
+import type { Navigation_Item_ID } from "@Web/Component/UI/Page/Navigation";
 
 /* -------------------------------------------------------------------------- */
 /* Central UI storage                                                         */
@@ -34,7 +36,7 @@ import {
  * as browser-native HTML; native app renderers will interpret it independently.
  */
 export const UI_STORAGE_KEY = "UI";
-export const UI_STORAGE_VERSION = 8;
+export const UI_STORAGE_VERSION = 9;
 
 declare const UI_Custom_Design_ID_Brand: unique symbol;
 declare const UI_Custom_Theme_ID_Brand: unique symbol;
@@ -63,6 +65,28 @@ export type UI_Theme_Selection =
   | UI_Custom_Theme_ID;
 
 export type UI_Color_Mode = "Light" | "Dark";
+
+/* -------------------------------------------------------------------------- */
+/* Primary navigation                                                         */
+/* -------------------------------------------------------------------------- */
+
+export type UI_Navigation_ID = Navigation_Item_ID;
+export const UI_NAVIGATION_IDS = Primary_Navigation_Items.map((Item) => Item.id);
+export type UI_Nav_Mode = "buttons" | "bar";
+/** "home" represents / and is only valid in Buttons mode. */
+export type UI_Start_Page = "home" | UI_Navigation_ID;
+
+export interface UI_Navigation_Settings {
+  navMode: UI_Nav_Mode;
+  pinnedIds: UI_Navigation_ID[];
+  startPage: UI_Start_Page;
+}
+
+export const DEFAULT_UI_NAVIGATION: UI_Navigation_Settings = {
+  navMode: "buttons",
+  pinnedIds: ["quran", "hadith", "ilm"],
+  startPage: "home",
+};
 
 /**
  * Theme is independent from Design. System supports explicit Light and Dark
@@ -242,6 +266,7 @@ export interface UI_Storage {
   };
 
   General: UI_General_Settings;
+  Navigation: UI_Navigation_Settings;
   Page_Transition: UI_Page_Transition_State;
 
   Element: {
@@ -262,6 +287,25 @@ type Unknown_Record = Record<string, unknown>;
 
 const Is_Record = (Value: unknown): Value is Unknown_Record =>
   typeof Value === "object" && Value !== null && !Array.isArray(Value);
+
+const Is_UI_Navigation_ID = (Value: unknown): Value is UI_Navigation_ID =>
+  typeof Value === "string" &&
+  (UI_NAVIGATION_IDS as readonly string[]).includes(Value);
+
+export const Sanitize_UI_Navigation_Settings = (
+  Value: unknown
+): UI_Navigation_Settings => {
+  const Source = Is_Record(Value) ? Value : {};
+  const Raw_Pinned_IDs = Array.isArray(Source.pinnedIds)
+    ? Source.pinnedIds
+    : DEFAULT_UI_NAVIGATION.pinnedIds;
+  const navMode: UI_Nav_Mode = Source.navMode === "buttons" || Source.navMode === "bar" ? Source.navMode : DEFAULT_UI_NAVIGATION.navMode;
+  const startPage: UI_Start_Page = Source.startPage === "home" || (typeof Source.startPage === "string" && (UI_NAVIGATION_IDS as readonly string[]).includes(Source.startPage) && Source.startPage !== "more")
+    ? (Source.startPage as UI_Start_Page)
+    : DEFAULT_UI_NAVIGATION.startPage;
+  const pinnedIds = Array.from(new Set(Raw_Pinned_IDs.filter(Is_UI_Navigation_ID).filter((ID) => ID !== "more")));
+  return { navMode, pinnedIds, startPage: navMode === "bar" && startPage === "home" ? "quran" : startPage };
+};
 
 const Read_Raw_String = (Key: string): string | null => {
   if (typeof window === "undefined") return null;
@@ -1048,6 +1092,11 @@ export const Create_Default_UI_Storage = (): UI_Storage => ({
     Themes: {},
   },
   General: { ...DEFAULT_UI_GENERAL_SETTINGS },
+  Navigation: {
+    navMode: DEFAULT_UI_NAVIGATION.navMode,
+    pinnedIds: [...DEFAULT_UI_NAVIGATION.pinnedIds],
+    startPage: DEFAULT_UI_NAVIGATION.startPage,
+  },
   Page_Transition: Create_Default_Page_Transition_Storage(),
   Element: {
     Container: Create_Default_Container_Storage(),
@@ -1350,6 +1399,7 @@ export const Load_UI_Storage = (): UI_Storage => {
       Theme,
       Catalog,
       General: Sanitize_General(Stored.General),
+      Navigation: Sanitize_UI_Navigation_Settings(Stored.Navigation),
       Page_Transition,
       Element: {
         ...Raw_Element,

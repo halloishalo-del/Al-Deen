@@ -53,6 +53,7 @@ export interface Transition_Look {
   Color?: string;
   Text_Color?: string;
   Border_Radius?: number;
+  Icon?: ReactNode;
   Target_Position?: Page_Transition_Origin | null;
   // Viewport-rect waarop de overlay geklipt wordt (bijv. de settings-container).
   Clip_Rect?: Page_Transition_Origin | null;
@@ -93,8 +94,10 @@ export interface Page_Transition_Type_Module<Configuration = any> {
   Label: string;
   Description: string;
   Hides_Origin: boolean;
+  /** Whether this transition keeps its cover mounted for the destination section. */
+  Persists_Cover: boolean;
   Overlay: ComponentType<Transition_Overlay_Properties<Configuration>>;
-  Cover_Layer: ComponentType<Cover_Layer_Properties<Configuration>>;
+  Cover_Layer?: ComponentType<Cover_Layer_Properties<Configuration>>;
   Is_Cover_Dark: (Configuration: Configuration) => boolean;
   Get_Text_Color: (Configuration: Configuration) => string;
 }

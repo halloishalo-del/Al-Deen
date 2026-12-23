@@ -1,7 +1,15 @@
-import { useState, useEffect, useLayoutEffect, useMemo, type MouseEvent } from "react";
+import {
+  createElement,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
-import { Scroll_Area } from "@Web/Component/UI/Scroll-Area";
+import { Cover_Clip } from "@Web/Component/UI/Page_Transition/Cover_Clip";
 import { Button } from "@Web/Component/UI/Button/Index";
 import { Use_Transition_Navigate } from "@Web/Component/UI/Page_Transition/Provider";
 import {
@@ -126,11 +134,29 @@ export const Mobile_Settings_Store = {
 
 // De pagina waar je vandaan kwam voordat je Settings opende. De Header houdt
 // dit bij; "sluiten" (Desktop en Mobile) gaat hier direct naartoe.
-let settings_origin_path: string | null = null;
+// Ook in sessionStorage bewaard, zodat "sluiten" na een refresh in Settings nog
+// naar de juiste pagina gaat (en niet naar "/").
+const Origin_Storage_Key = "Settings_Origin_Path";
+
+const Read_Stored_Origin = (): string | null => {
+  try {
+    return window.sessionStorage.getItem(Origin_Storage_Key);
+  } catch {
+    return null;
+  }
+};
+
+let settings_origin_path: string | null =
+  typeof window === "undefined" ? null : Read_Stored_Origin();
 
 export const Settings_Origin = {
   Set(Path: string) {
     settings_origin_path = Path;
+    try {
+      window.sessionStorage.setItem(Origin_Storage_Key, Path);
+    } catch {
+      // sessionStorage kan geblokkeerd zijn; dan blijft het bij geheugen.
+    }
   },
   Get() {
     return settings_origin_path;
@@ -156,35 +182,15 @@ const Get_Path = (
   const Path = Subcategory
     ? `/Settings/${Category}/${Subcategory}`
     : `/Settings/${Category}`;
-  return Child && Category === "Appearance" && Subcategory === "Element"
-    ? `${Path}?element=${encodeURIComponent(Child)}`
-    : Path;
+  return Child ? `${Path}/${encodeURIComponent(Child)}` : Path;
 };
-
-const Scrollbar_Styles = (
-  <style>{`
-    .settings-scrollbar-hidden [data-radix-scroll-area-viewport] {
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-      overflow-anchor: none;
-    }
-    .settings-scrollbar-hidden [data-radix-scroll-area-viewport]::-webkit-scrollbar {
-      display: none !important;
-      width: 0 !important;
-      height: 0 !important;
-    }
-    .settings-scrollbar-hidden [data-radix-scroll-area-scrollbar] {
-      display: none !important;
-    }
-  `}</style>
-);
 
 export function Mobile({ On_Close, children }: Mobile_Properties) {
   // De URL bepaalt de inhoudspagina. Groepen zijn lokale navigatiestappen en
   // krijgen bewust geen eigen /Settings/Category- of /Settings/Category/Group-url.
-  const { category, subcategory } = useParams();
+  const { category, subcategory, element } = useParams();
   const { pathname, search, key } = useLocation();
-  const Active_Element = new URLSearchParams(search).get("element");
+  const Active_Element = element ?? new URLSearchParams(search).get("element");
   const navigate = useNavigate();
   const Transition_Navigate = Use_Transition_Navigate();
 
@@ -260,7 +266,13 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
     if (!Query) return [];
 
     return Settings_Categories.flatMap((cat) => [
-      { Category: cat.id, Subcategory: undefined, Child: undefined, label: cat.label },
+      {
+        Category: cat.id,
+        Subcategory: undefined,
+        Child: undefined,
+        label: cat.label,
+        icon: createElement(cat.icon, { className: "h-4 w-4" }),
+      },
       ...(cat.has_subcategories ? Get_Subcategories(cat.id) : []).flatMap(
         (sub) => [
           {
@@ -268,12 +280,14 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
             Subcategory: sub.id as string | undefined,
             Child: undefined as string | undefined,
             label: sub.label,
+            icon: sub.icon,
           },
           ...Get_Child_Subcategories(cat.id, sub.id).map((child) => ({
             Category: cat.id,
             Subcategory: sub.id as string | undefined,
             Child: child.id as string | undefined,
             label: child.label,
+            icon: child.icon,
           })),
         ]
       ),
@@ -302,14 +316,15 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
         return;
       }
 
-      // Vanaf een child-instelling terug naar de Element-kinderenlijst.
+      // Vanaf een child-instelling terug naar de bijbehorende kinderlijst.
       if (
         Route_Category?.id === "Appearance" &&
-        Route_Subcategory?.id === "Element" &&
+        (Route_Subcategory?.id === "Element" ||
+          Route_Subcategory?.id === "Page") &&
         Active_Element
       ) {
         Set_Navigation_Category("Appearance");
-        Set_Navigation_Subcategory("Element");
+        Set_Navigation_Subcategory(Route_Subcategory.id);
         return;
       }
 
@@ -358,13 +373,14 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
   const Open_Leaf = (
     Path: string,
     Label: string,
-    Event?: MouseEvent<HTMLElement>
+    Event?: MouseEvent<HTMLElement>,
+    Icon?: ReactNode
   ) => {
     Transition_Navigate(
       Path,
       (Event?.currentTarget as HTMLElement | undefined) ?? null,
       Label,
-      { Variant: "Secondary" }
+      { Variant: "Secondary", Icon }
     );
   };
 
@@ -391,7 +407,8 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
       Open_Leaf(
         Get_Path(item.Category, item.Subcategory, item.Child),
         item.label,
-        Event
+        Event,
+        item.icon
       );
       return;
     }
@@ -400,7 +417,12 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
       if (Get_Child_Subcategories(item.Category, item.Subcategory).length > 0) {
         Open_Subcategory_Group(item.Category, item.Subcategory);
       } else {
-        Open_Leaf(Get_Path(item.Category, item.Subcategory), item.label, Event);
+        Open_Leaf(
+          Get_Path(item.Category, item.Subcategory),
+          item.label,
+          Event,
+          item.icon
+        );
       }
       return;
     }
@@ -410,14 +432,14 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
       return;
     }
 
-    Open_Leaf(Get_Path(item.Category), item.label, Event);
+    Open_Leaf(Get_Path(item.Category), item.label, Event, item.icon);
   };
 
   if (View === "search") {
     return (
       <>
-        {Scrollbar_Styles}
-        <Scroll_Area key="search" className="settings-scrollbar-hidden w-full !rounded-none">
+        <Cover_Clip />
+        <div key="search" className="w-full">
           <Padded>
             {Filtered_Results.length > 0 ? (
               <div className="space-y-2">
@@ -437,7 +459,7 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
               </div>
             ) : null}
           </Padded>
-        </Scroll_Area>
+        </div>
       </>
     );
   }
@@ -445,8 +467,8 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
   if (View === "categories") {
     return (
       <>
-        {Scrollbar_Styles}
-        <Scroll_Area key="categories" className="settings-scrollbar-hidden w-full !rounded-none">
+        <Cover_Clip />
+        <div key="categories" className="w-full">
           <Padded>
             <div className="space-y-2">
               {Settings_Categories.map((cat) => {
@@ -462,14 +484,19 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
                     On_Click={(Event) =>
                       Has_Subcategories
                         ? Open_Category_Group(cat.id)
-                        : Open_Leaf(Get_Path(cat.id), cat.label, Event)
+                        : Open_Leaf(
+                            Get_Path(cat.id),
+                            cat.label,
+                            Event,
+                            createElement(cat.icon, { className: "h-5 w-5" })
+                          )
                     }
                   />
                 );
               })}
             </div>
           </Padded>
-        </Scroll_Area>
+        </div>
       </>
     );
   }
@@ -477,8 +504,8 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
   if (View === "subcategories" && Navigation_Category_Config) {
     return (
       <>
-        {Scrollbar_Styles}
-        <Scroll_Area key={Navigation_Category_Config.id} className="settings-scrollbar-hidden w-full !rounded-none">
+        <Cover_Clip />
+        <div key={Navigation_Category_Config.id} className="w-full">
           <Padded>
             <div className="space-y-2">
               {Navigation_Subcategories.map((sub) => {
@@ -497,7 +524,8 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
                         : Open_Leaf(
                             Get_Path(Navigation_Category_Config.id, sub.id),
                             sub.label,
-                            Event
+                            Event,
+                            sub.icon
                           )
                     }
                   />
@@ -505,7 +533,7 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
               })}
             </div>
           </Padded>
-        </Scroll_Area>
+        </div>
       </>
     );
   }
@@ -517,10 +545,10 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
   ) {
     return (
       <>
-        {Scrollbar_Styles}
-        <Scroll_Area
+        <Cover_Clip />
+        <div
           key={`${Navigation_Category_Config.id}-${Navigation_Subcategory_Config.id}-children`}
-          className="settings-scrollbar-hidden w-full !rounded-none"
+          className="w-full"
         >
           <Padded>
             <div className="space-y-2">
@@ -539,24 +567,25 @@ export function Mobile({ On_Close, children }: Mobile_Properties) {
                         child.id
                       ),
                       child.label,
-                      Event
+                      Event,
+                      child.icon
                     )
                   }
                 />
               ))}
             </div>
           </Padded>
-        </Scroll_Area>
+        </div>
       </>
     );
   }
 
   return (
     <>
-      {Scrollbar_Styles}
-      <Scroll_Area key="content" className="settings-scrollbar-hidden w-full !rounded-none">
+      <Cover_Clip />
+      <div key="content" className="w-full">
         <Padded>{children}</Padded>
-      </Scroll_Area>
+      </div>
     </>
   );
 }

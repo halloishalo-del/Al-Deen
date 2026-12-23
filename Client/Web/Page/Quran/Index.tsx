@@ -7,8 +7,8 @@ import type { VirtuosoHandle } from "react-virtuoso";
 import { ChevronUp } from "lucide-react";
 
 import { Layout } from "@Web/Component/UI/Layout/Index";
+import { Cover_Clip } from "@Web/Component/UI/Page_Transition/Cover_Clip";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
-import { Surah_Header } from "@Web/Component/Quran/Surah/Header";
 import { Page_View } from "@Web/Component/Quran/Layout/Page/View";
 import { Ayah_List } from "@Web/Component/Quran/Layout/Ayah/List";
 import { Audio_Controls } from "@Web/Component/Quran/Record";
@@ -205,21 +205,7 @@ const Block = (Props: Block_Props) => {
   };
 
   return (
-    <div ref={Root_Reference} className="flow-root">
-      {Item.From === 1 && (
-        <Surah_Header
-          Surah={{
-            Surah: Meta.Surah ?? Item.Surah,
-            Translation: Meta.Translation || "",
-            Transliteration: Meta.Transliteration || Data.Transliterations?.[0]?.Text || "",
-          }}
-          Arabic_Font_Size={Arabic_Font_Size}
-          On_Info_Click={() => Props.On_Info(Item.Surah)}
-          On_Audio_Click={() => Props.On_Audio(Item.Surah)}
-          On_Tafsir_Click={() => Props.On_Tafsir(Item.Surah, 1)}
-          On_Render_Click={() => Props.On_Render(Item.Surah, "render")}
-        />
-      )}
+    <div ref={Root_Reference} className={Is_Page_Layout ? "flow-root" : "flow-root pb-4"}>
 
       {Is_Page_Layout ? (
         <Page_View
@@ -479,7 +465,8 @@ const Quran = () => {
 
   return (
     <Layout Hide_Footer>
-      <div className="w-full max-w-[19em] mx-auto pt-0 px-0" style={{ fontSize: `${(1.5 * fontSize) / 5}rem` }}>
+      <Cover_Clip />
+      <div className="w-full mx-auto pt-0 px-0" style={{ fontSize: `${(1.5 * fontSize) / 5}rem` }}>
         <Virtuoso
           key={Is_Page_Layout ? "page" : "ayah"}
           ref={Virtuoso_Reference}

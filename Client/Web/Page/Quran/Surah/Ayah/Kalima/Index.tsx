@@ -1,7 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { Layout } from "@Web/Component/UI/Layout/Index";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
-import { Surah_Header } from "@Web/Component/Quran/Surah/Header";
 import { Ayah_Card } from "@Web/Component/Quran/Layout/Ayah/Card";
 import { Notes_Dialog } from "@Web/Component/Dialog/Notes";
 import { Share_Dialog } from "@Web/Component/Dialog/Share";
@@ -256,17 +255,6 @@ const Kalimah = () => {
     return (
       <Layout Hide_Footer>
         <div className="w-full max-w-[17em] mx-auto px-4 pt-28" style={{ fontSize: Calculated_Arabic_Font_Size }}>
-          {Display_Header_Flag && (
-            <Surah_Header
-              Surah={Current_Surah_Metadata || {}}
-              Font_Class={Resolve_Font_Family_Class_Name()}
-              Arabic_Font_Size={Calculated_Arabic_Font_Size}
-              On_Info_Click={() => Set_Surah_Information_Dialog_Visible(true)}
-              On_Audio_Click={Handle_Audio_Playback_Toggle}
-              On_Tafsir_Click={() => Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: Verse_Number })}
-              On_Render_Click={() => Set_Render_Quran_Dialog_State({ Open: true, Mode: "render" })}
-            />
-          )}
           <Container className={`w-full ${Display_Header_Flag ? "!rounded-t-none !rounded-b-[48px]" : "!rounded-[48px]"} mb-12`} />
         </div>
       </Layout>

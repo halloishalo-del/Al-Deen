@@ -29,6 +29,10 @@ import { Search_Input } from "@Web/Component/UI/Layout/Button/Search/Input";
 import { Use_Search } from "@/Hook/Use-Search";
 import { Quran_Navigator } from "@Web/Component/UI/Layout/Header/Navigator/Quran";
 import {
+  Add,
+  Is_Ilm_Language_Path,
+} from "@Web/Component/UI/Layout/Button/Add";
+import {
   Aid_Navigator,
   Is_Aid_Path,
 } from "@Web/Component/UI/Layout/Header/Navigator/Aid";
@@ -42,7 +46,17 @@ import {
 } from "@/Hook/Use-Nav-History";
 import { Mobile_Settings_Store, Settings_Origin } from "@Web/Page/Settings/Layout/Mobile";
 import { Try_Handle_Back } from "@/Hook/Use-Back-Handler";
-import { Use_Transition_Navigate } from "@Web/Component/UI/Page_Transition/Provider";
+import {
+  Header_Transition_Easing,
+  Header_Transition_Ms,
+  Header_Visibility,
+  Use_Container_Scroll,
+} from "@Web/Component/UI/Page_Transition/Header_Offset";
+import {
+  Use_Page_Transition_Optional,
+  Use_Transition_Close_Section,
+  Use_Transition_Navigate,
+} from "@Web/Component/UI/Page_Transition/Provider";
 
 interface Header_Properties {
   On_Height_Change?: (height: number) => void;
@@ -123,6 +137,8 @@ export const Header = memo(function Header({
   const { t, Is_RTL } = Use_Translation();
   const navigate = useNavigate();
   const Transition_Navigate = Use_Transition_Navigate();
+  const Close_Transition_Section = Use_Transition_Close_Section();
+  const Page_Transition_State = Use_Page_Transition_Optional();
   const Location_Data = useLocation();
   const Is_Mobile = Use_Is_Mobile();
 
@@ -187,6 +203,7 @@ export const Header = memo(function Header({
   const Settings_Search_Input_Ref = useRef<HTMLInputElement>(null);
   const Dropdown_Menu_Ref = useRef<HTMLDivElement>(null);
 
+  const Container_Direction = Use_Container_Scroll();
   const Should_Hide = Scroll_Direction === "down";
   const Is_Home = Location_Data.pathname === "/";
   const Is_Settings_Path = Location_Data.pathname
@@ -197,6 +214,25 @@ export const Header = memo(function Header({
   const Is_Quran_Path = Use_Is_Quran_Path();
   const Aid_Path = Is_Aid_Path(Location_Data.pathname);
   const Hadith_Path = Is_Hadith_Path(Location_Data.pathname);
+  const Ilm_Language_Path = Is_Ilm_Language_Path(Location_Data.pathname);
+
+  // Header schuift weg bij scrollen naar beneden, niet bij een geopende
+  // Aid-navigator. De cover leest dezelfde waarde.
+  // Settings op desktop scrolt niet met het venster maar in twee eigen
+  // containers (sidebar en inhoud, met of zonder Page Transition). Die melden
+  // hun richting via Container_Scroll. Settings op mobiel scrolt wel met het
+  // venster en gebruikt dus gewoon Scroll_Direction, net als Quran.
+  const Uses_Container_Scroll = Is_Settings_Path && !Is_Mobile;
+
+  const Is_Header_Hidden = Uses_Container_Scroll
+    ? Container_Direction === "down"
+    : Should_Hide && !(Aid_Path && Is_Aid_Open);
+
+  useEffect(() => {
+    Header_Visibility.Set_Hidden(Is_Header_Hidden);
+  }, [Is_Header_Hidden]);
+
+  useEffect(() => () => Header_Visibility.Reset(), []);
 
   useEffect(() => {
     Set_Is_Aid_Open(false);
@@ -283,6 +319,10 @@ export const Header = memo(function Header({
       return;
     }
 
+    // Wacht tot een lopende page transition helemaal klaar is (ook de tweede
+    // fase). Extra kliks op terug worden genegeerd.
+    if (Page_Transition_State?.Is_Transitioning) return;
+
     if (Try_Handle_Back()) return;
 
     if (Is_Mobile_Settings_Open) {
@@ -292,8 +332,10 @@ export const Header = memo(function Header({
 
     // Desktop: Settings is één geheel. Terug gaat direct naar waar je
     // vandaan kwam, niet langs elke categorie die je bekeek.
+    // Via Close_Transition_Section: eerst klapt de actieve categorie-cover
+    // terug naar zijn sidebar-knop (fase 1), daarna pas de main cover (fase 2).
     if (Is_Settings_Path) {
-      navigate(Settings_Origin.Get() ?? "/");
+      Close_Transition_Section(() => navigate(Settings_Origin.Get() ?? "/"));
       return;
     }
 
@@ -326,6 +368,8 @@ export const Header = memo(function Header({
     Is_Settings_Path,
     Is_Home,
     navigate,
+    Close_Transition_Section,
+    Page_Transition_State?.Is_Transitioning,
     Location_Data.pathname,
   ]);
 
@@ -518,6 +562,17 @@ export const Header = memo(function Header({
             />
           ) : Hadith_Path ? (
             <Hadith_Navigator />
+          ) : Ilm_Language_Path ? (
+            <>
+              {/* Op mobiel is er geen plek voor titel én Add naast de rechterknoppen. */}
+              {!Is_Mobile && (
+                <Header_Button
+                  Label={Get_Page_Title(Location_Data.pathname)}
+                  Width={200}
+                />
+              )}
+              <Add />
+            </>
           ) : (
             <Header_Button
               Label={Get_Page_Title(Location_Data.pathname)}
@@ -535,14 +590,16 @@ export const Header = memo(function Header({
       ref={Header_Ref}
       data-app-header
       className={Class_Names(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 flex justify-between items-center px-4 pt-4 isolate",
+        "fixed top-0 left-0 right-0 z-50 transition-all flex justify-between items-center px-4 pt-4 isolate",
         Aid_Path && Is_Aid_Open && "max-sm:px-0 max-sm:pt-0 max-sm:pb-0",
-        Should_Hide &&
-          !Is_Settings_Path &&
-          !(Aid_Path && Is_Aid_Open)
-          ? "-translate-y-24 opacity-0 pointer-events-none"
+        Is_Header_Hidden
+          ? "-translate-y-full opacity-0 pointer-events-none"
           : "translate-y-0 opacity-100"
       )}
+      style={{
+        transitionDuration: `${Header_Transition_Ms}ms`,
+        transitionTimingFunction: Header_Transition_Easing,
+      }}
       dir={Is_RTL ? "rtl" : "ltr"}
     >
       {Show_Donate && (
@@ -553,7 +610,8 @@ export const Header = memo(function Header({
 
       <div
         className={Class_Names(
-          "relative z-10 flex items-center min-w-0 flex-1",
+          "relative flex items-center min-w-0 flex-1",
+          Ilm_Language_Path ? "z-20" : "z-10",
           Aid_Path && Is_Aid_Open
             ? "max-sm:gap-0 max-sm:h-auto"
             : "gap-2 h-12"

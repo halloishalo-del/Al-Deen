@@ -22,7 +22,7 @@
   font-display: swap;
 }
 
-/* === Uthmani V1 - Page 1 (unicode-range based, pages 1-604) === */
+/* === Uthmani V1 - page-specific fonts === */
 @font-face {
   font-family: 'Uthmani-V1-1';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V1/Page/WOFF2/1.woff2') format('woff2'),
@@ -43,7 +43,7 @@
   font-display: swap;
 }
 
-/* === Uthmani V2 - Page 1 (unicode-range based, pages 1-604) === */
+/* === Uthmani V2 - page-specific fonts === */
 @font-face {
   font-family: 'Uthmani-V2-1';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V2/Page/WOFF2/1.woff2') format('woff2'),
@@ -54,7 +54,6 @@
   font-display: swap;
 }
 
-/* === Uthmani V2 - Page 2 (unicode-range based, pages 1-604) === */
 @font-face {
   font-family: 'Uthmani-V2-2';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V2/Page/WOFF2/2.woff2') format('woff2'),
@@ -65,7 +64,7 @@
   font-display: swap;
 }
 
-/* === Uthmani V4 - COLRv1 (primary for all themes, palette-switchable) === */
+/* === Uthmani V4 - COLRv1, first three Mushaf pages === */
 @font-face {
   font-family: 'Uthmani-V4-1';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V4/Page/COLRv1/WOFF2/1.woff2') format('woff2'),
@@ -96,7 +95,29 @@
   font-display: swap;
 }
 
-/* === Uthmani V4 OT-SVG Light (Firefox/fallback, light mode) === */
+/*
+ * Dark palettes for the first three V4 page fonts.
+ * The React Quran renderer selects the matching palette per page based on
+ * that page's Container surface. Do not select these with .dark, because a
+ * Container can intentionally use a theme different from the website theme.
+ * Default palette is retained on light Container surfaces.
+ */
+@font-palette-values --v4-dark-Uthmani-V4-1 {
+  font-family: 'Uthmani-V4-1';
+  base-palette: 1;
+}
+
+@font-palette-values --v4-dark-Uthmani-V4-2 {
+  font-family: 'Uthmani-V4-2';
+  base-palette: 1;
+}
+
+@font-palette-values --v4-dark-Uthmani-V4-3 {
+  font-family: 'Uthmani-V4-3';
+  base-palette: 1;
+}
+
+/* === Uthmani V4 OT-SVG Light (Firefox/fallback, light surface) === */
 @font-face {
   font-family: 'Uthmani V4 SVG Light';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V4/Page/OT-SVG/Light/WOFF2/1.woff2') format('woff2'),
@@ -107,7 +128,7 @@
   font-display: swap;
 }
 
-/* === Uthmani V4 OT-SVG Dark (Firefox/fallback, dark mode) === */
+/* === Uthmani V4 OT-SVG Dark (Firefox/fallback, dark surface) === */
 @font-face {
   font-family: 'Uthmani V4 SVG Dark';
   src: url('/Asset/Font/Quran/Uthmani/KFGQPC/V4/Page/OT-SVG/Dark/WOFF2/1.woff2') format('woff2'),
@@ -116,12 +137,6 @@
   font-weight: normal;
   font-style: normal;
   font-display: swap;
-}
-
-/* === V4 dark mode font-palette: use palette index 1 (dark) === */
-@font-palette-values --v4-dark {
-  font-family: 'Uthmani V4';
-  base-palette: 1;
 }
 
 /* === IndoPak === */
@@ -328,31 +343,31 @@ html.high-contrast.dark {
   }
 
   /* Quran Font Families */
-  
+
   /* Uthmani Regular */
   .font-uthmani {
     font-family: 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
   }
 
-  /* Uthmani V1 - KFGQPC Page-based */
+  /* Uthmani V1 - KFGQPC page-based */
   .font-uthmani_v1 {
     font-family: 'Uthmani V1', 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
   }
 
-  /* Uthmani V2 - KFGQPC Page-based */
+  /* Uthmani V2 - KFGQPC page-based */
   .font-uthmani_v2 {
     font-family: 'Uthmani V2', 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
   }
 
-  /* Uthmani V4 - COLRv1 uses built-in palette for light mode, OT-SVG fallback for Firefox */
+  /*
+   * Uthmani V4 - the renderer supplies the exact page family inline
+   * (Uthmani-V4-1 / -2 / -3). Keep this class as a safe fallback only.
+   * Do not bind its palette to html.dark: each Quran Container selects the
+   * matching COLRv1 palette from its own surface.
+   */
   .font-uthmani_v4 {
-    font-family: 'Uthmani V4', 'Uthmani V4 SVG Light', 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
-  }
-
-  /* Dark mode: use dark base-palette for COLRv1, swap SVG fallback to dark variant */
-  .dark .font-uthmani_v4 {
-    font-family: 'Uthmani V4', 'Uthmani V4 SVG Dark', 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
-    font-palette: --v4-dark;
+    font-family: 'Uthmani-V4-1', 'Uthmani', 'Amiri', 'Traditional Arabic', serif;
+    font-palette: normal;
   }
 
   /* IndoPak - Nastaliq */
@@ -383,81 +398,81 @@ html.high-contrast.dark {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
   /* Tajweed color coding */
-.tajweed-text tajweed { display: inline; }
+  .tajweed-text tajweed { display: inline; }
 
-/* Silent / weak letters */
-.dark .tajweed-text {color:#000EBC; }
-.tajweed-text tajweed.ham_wasl       { color: #AAAAAA; } /* Silent Hamza */
-.tajweed-text tajweed.laam_shamsiyah { color: #AAAAAA; } /* Silent Laam */
+  /* Silent / weak letters */
+  .dark .tajweed-text { color: #000EBC; }
+  .tajweed-text tajweed.ham_wasl       { color: #AAAAAA; }
+  .tajweed-text tajweed.laam_shamsiyah { color: #AAAAAA; }
 
-/* Madd (prolongation) */
-.tajweed-text tajweed.madda_normal       { color: #537FFF; } /* Normal madd 2 */
-.tajweed-text tajweed.madda_permissible  { color: #4050FF; } /* Separated madd 2/4/6 */
-.tajweed-text tajweed.madda_necessary    { color: #000EBC; } /* Necessary madd 6 */
-.tajweed-text tajweed.madda_obligatory   { color: #2144C1; } /* Connected madd 4/5 */
+  /* Madd (prolongation) */
+  .tajweed-text tajweed.madda_normal      { color: #537FFF; }
+  .tajweed-text tajweed.madda_permissible { color: #4050FF; }
+  .tajweed-text tajweed.madda_necessary   { color: #000EBC; }
+  .tajweed-text tajweed.madda_obligatory  { color: #2144C1; }
 
-/* Qalqala (echo) */
-.tajweed-text tajweed.qalaqala { color: #DD0008; }
+  /* Qalqala */
+  .tajweed-text tajweed.qalaqala { color: #DD0008; }
 
-/* Ghunna (nasalization) */
-.tajweed-text tajweed.ghunnah         { color: #FF7E1E; }
-.tajweed-text tajweed.ikhpiaa         { color: #26BFFD; } /* Ikhfa */
-.tajweed-text tajweed.ikhpiaa_shafawi { color: #D500B7; } /* Ikhfa Shafawi */
-.tajweed-text tajweed.iqlab           { color: #26BFFD; } /* Iqlab */
+  /* Ghunna */
+  .tajweed-text tajweed.ghunnah         { color: #FF7E1E; }
+  .tajweed-text tajweed.ikhpiaa         { color: #26BFFD; }
+  .tajweed-text tajweed.ikhpiaa_shafawi { color: #D500B7; }
+  .tajweed-text tajweed.iqlab           { color: #26BFFD; }
 
-/* Idghaam (merging) */
-.tajweed-text tajweed.idghaam_ghunnah       { color: #169200; }
-.tajweed-text tajweed.idghaam_no_ghunnah    { color: #169200; }
-.tajweed-text tajweed.idghaam_shafawi       { color: #58B800; }
-.tajweed-text tajweed.idghaam_mutajanisayn  { color: #A1A1A1; }
-.tajweed-text tajweed.idghaam_mutaqaribayn  { color: #A1A1A1; }
+  /* Idghaam */
+  .tajweed-text tajweed.idghaam_ghunnah      { color: #169200; }
+  .tajweed-text tajweed.idghaam_no_ghunnah   { color: #169200; }
+  .tajweed-text tajweed.idghaam_shafawi      { color: #58B800; }
+  .tajweed-text tajweed.idghaam_mutajanisayn { color: #A1A1A1; }
+  .tajweed-text tajweed.idghaam_mutaqaribayn { color: #A1A1A1; }
 
-.verse-highlight {
-  color: var(--primary) !important;
-  filter: brightness(5);
-  transition: all 0.2s ease;
-}
+  .verse-highlight {
+    color: var(--primary) !important;
+    filter: brightness(5);
+    transition: all 0.2s ease;
+  }
 
-/* Dark mode verse highlight */
-.dark .verse-highlight {
-  color: var(--primary) !important;
-  filter: brightness(5);
-}
-/* Tafkhim (heavy/emphatic) */
-.tajweed-text tajweed.tafkhim { color: #BB4F00; }
+  .dark .verse-highlight {
+    color: var(--primary) !important;
+    filter: brightness(5);
+  }
 
-/* Verse highlight - when hovering over verse marker or verse end */
-.tajweed-text .verse-highlight {
-  color: var(--primary) !important;
-  filter: brightness(1.1);
-  transition: all 0.2s ease;
-}
+  /* Tafkhim */
+  .tajweed-text tajweed.tafkhim { color: #BB4F00; }
 
-/* Dark mode verse highlight */
-.dark .tajweed-text .verse-highlight {
-  color: var(--primary) !important;
-  filter: brightness(1.2);
-}
+  /* Verse highlight - hovering over verse marker or verse end */
+  .tajweed-text .verse-highlight {
+    color: var(--primary) !important;
+    filter: brightness(1.1);
+    transition: all 0.2s ease;
+  }
 
-/* Dark mode */
-.dark .tajweed-text tajweed.ham_wasl         { color: #888888; }
-.dark .tajweed-text tajweed.laam_shamsiyah   { color: #888888; }
-.dark .tajweed-text tajweed.madda_normal     { color: #7B9FFF; }
-.dark .tajweed-text tajweed.madda_permissible{ color: #6B7BFF; }
-.dark .tajweed-text tajweed.madda_necessary  { color: #5B6EFF; }
-.dark .tajweed-text tajweed.madda_obligatory { color: #5B78FF; }
-.dark .tajweed-text tajweed.qalaqala         { color: #FF4D4D; }
-.dark .tajweed-text tajweed.ghunnah          { color: #FFA44D; }
-.dark .tajweed-text tajweed.ikhpiaa          { color: #4DD4FF; }
-.dark .tajweed-text tajweed.ikhpiaa_shafawi  { color: #E64DCC; }
-.dark .tajweed-text tajweed.iqlab            { color: #4DD4FF; }
-.dark .tajweed-text tajweed.idghaam_ghunnah  { color: #2BBF0E; }
-.dark .tajweed-text tajweed.idghaam_no_ghunnah { color: #2BBF0E; }
-.dark .tajweed-text tajweed.idghaam_shafawi  { color: #7ADB26; }
-.dark .tajweed-text tajweed.idghaam_mutajanisayn { color: #C0C0C0; }
-.dark .tajweed-text tajweed.idghaam_mutaqaribayn { color: #C0C0C0; }
-.dark .tajweed-text tajweed.tafkhim          { color: #E07030; }
+  .dark .tajweed-text .verse-highlight {
+    color: var(--primary) !important;
+    filter: brightness(1.2);
+  }
+
+  /* Dark-mode Tajweed colors */
+  .dark .tajweed-text tajweed.ham_wasl          { color: #888888; }
+  .dark .tajweed-text tajweed.laam_shamsiyah    { color: #888888; }
+  .dark .tajweed-text tajweed.madda_normal      { color: #7B9FFF; }
+  .dark .tajweed-text tajweed.madda_permissible { color: #6B7BFF; }
+  .dark .tajweed-text tajweed.madda_necessary   { color: #5B6EFF; }
+  .dark .tajweed-text tajweed.madda_obligatory  { color: #5B78FF; }
+  .dark .tajweed-text tajweed.qalaqala          { color: #FF4D4D; }
+  .dark .tajweed-text tajweed.ghunnah            { color: #FFA44D; }
+  .dark .tajweed-text tajweed.ikhpiaa            { color: #4DD4FF; }
+  .dark .tajweed-text tajweed.ikhpiaa_shafawi    { color: #E64DCC; }
+  .dark .tajweed-text tajweed.iqlab              { color: #4DD4FF; }
+  .dark .tajweed-text tajweed.idghaam_ghunnah    { color: #2BBF0E; }
+  .dark .tajweed-text tajweed.idghaam_no_ghunnah { color: #2BBF0E; }
+  .dark .tajweed-text tajweed.idghaam_shafawi    { color: #7ADB26; }
+  .dark .tajweed-text tajweed.idghaam_mutajanisayn { color: #C0C0C0; }
+  .dark .tajweed-text tajweed.idghaam_mutaqaribayn { color: #C0C0C0; }
+  .dark .tajweed-text tajweed.tafkhim            { color: #E07030; }
 
 .navbar {
   display: flex;
@@ -498,10 +513,12 @@ html.high-contrast.dark {
   padding: 8px 12px;
   font-size: 13px;
 }
+
 .uthmani-glyph-highlighted {
   color: transparent;
   text-shadow: 0 0 0px rgb(0, 192, 128, 1);
 }
+
 /* Hover effect (for any element that needs hover) */
 .hover-effect:hover::before {
   background-color: rgba(0, 0, 0, 0.6);
@@ -562,6 +579,7 @@ html.high-contrast.dark {
   display: none;
 }
 }
+
 /* Loading UI globally disabled — hide spinners and pulse placeholders. */
 .animate-spin { display: none !important; }
 .animate-pulse { animation: none !important; }

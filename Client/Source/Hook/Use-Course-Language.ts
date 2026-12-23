@@ -7,19 +7,12 @@ export type International_Language = "Dutch" | "English" | "Arabic";
 export type Short_Lang = "en" | "nl" | "ar" | "ps";
 
 // FIX: Pull directly from the build-time injected environment variables
-const BACKEND_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://orange-lamp-jrr4x9wp97rh5r7r-8081.app.github.dev";
+const BACKEND_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://orange-lamp-jrr4x9wp97rh5r7r-8080.app.github.dev";
 
 const SHORT_TO_I18N: Record<string, International_Language> = {
   en: "English",
   nl: "Dutch",
   ar: "Arabic",
-};
-
-const SHORT_TO_SUPPORTED: Record<string, Supported_Language> = {
-  en: "English",
-  nl: "Dutch",
-  ar: "Arabic",
-  ps: "Pashto",
 };
 
 async function Fetch_Language_Corpus_From_Backend(lang: Supported_Language) {
@@ -29,14 +22,14 @@ async function Fetch_Language_Corpus_From_Backend(lang: Supported_Language) {
 }
 
 export function Use_Course_Language() {
-  const { Interface_Language, Learning_Language } = Use_App();
+  const { Current_Language, Learning_Language } = Use_App();
 
-  const UI_Language: string = Interface_Language || "en";
-  const Target_Lang: string = Learning_Language || "nl";
+  const UI_Language: string = Current_Language || "en";
+  const Target_Lang: string = Learning_Language || "Dutch";
   const Course_Language: string = Target_Lang;
 
   const International_Language: International_Language = SHORT_TO_I18N[UI_Language] ?? "English";
-  const API_Language: Supported_Language = SHORT_TO_SUPPORTED[Target_Lang] ?? "Dutch";
+  const API_Language = Target_Lang as Supported_Language;
 
   const { data: Corpus } = useQuery({
     queryKey: ["languageCorpusBackend", International_Language],

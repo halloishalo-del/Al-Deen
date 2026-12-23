@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Use_App } from "@Web/Context/App";
 import { Tooltip, Tooltip_Trigger, Tooltip_Content } from "@Web/Component/UI/Tooltip";
+import { Use_Cover_Surface } from "@Web/Component/UI/Page_Transition/Cover_Surface";
 import type { Word_Tooltip_Properties } from "./Types";
 
 const Audio_Service_Base_Url = "https://humble-lamp-v6xj65jprx7xc6pqv-8081.app.github.dev";
@@ -27,6 +28,7 @@ export function Pick_Arabic_Text<Type_Generic extends Record<string, any>>(
   if (Item[Field]) return String(Item[Field]);
   return String(Item.Arabic ?? "");
 }
+
 export function Word_Tooltip({
   Translation,
   Transliteration,
@@ -36,6 +38,7 @@ export function Word_Tooltip({
   onMouseLeave,
   children,
 }: Word_Tooltip_Properties) {
+  const Surface = Use_Cover_Surface();
   const Latin_Tooltip_Style: React.CSSProperties = {
     fontFamily: "var(--font-sans, ui-sans-serif, system-ui, sans-serif)",
     fontFeatureSettings: "normal",
@@ -43,28 +46,50 @@ export function Word_Tooltip({
     fontWeight: 400,
   };
 
+  // Tooltip content may be rendered in a portal outside the Container surface.
+  // Copy the active surface's text colors onto the tooltip content so it follows
+  // the same Light/Dark theme as the Quran page that opened it.
+  const Surface_Foreground_Style: React.CSSProperties | undefined = Surface
+    ? {
+        color:
+          Surface.Text_Color ??
+          (Surface.Is_Dark ? "hsl(210 5% 94%)" : "hsl(210 5% 4%)"),
+      }
+    : undefined;
+  const Surface_Muted_Style: React.CSSProperties | undefined = Surface
+    ? {
+        color: Surface.Is_Dark ? "hsl(210 3% 58%)" : "hsl(210 3% 25%)",
+      }
+    : undefined;
+
   let Tooltip_Body: React.ReactNode = null;
 
   if (Translation && Transliteration) {
     Tooltip_Body = (
       <div className="space-y-0.5 pointer-events-none select-none" style={Latin_Tooltip_Style}>
-        <div className="text-black dark:text-white text-sm font-medium">
+        <div className="text-foreground text-sm font-medium" style={Surface_Foreground_Style}>
           {Translation}
         </div>
-        <div className="text-gray-500 dark:text-gray-400 text-xs">
+        <div className="text-muted-foreground text-xs" style={Surface_Muted_Style}>
           {Transliteration}
         </div>
       </div>
     );
   } else if (Translation) {
     Tooltip_Body = (
-      <div className="text-black dark:text-white text-sm font-medium pointer-events-none select-none" style={Latin_Tooltip_Style}>
+      <div
+        className="text-foreground text-sm font-medium pointer-events-none select-none"
+        style={{ ...Latin_Tooltip_Style, ...Surface_Foreground_Style }}
+      >
         {Translation}
       </div>
     );
   } else if (Transliteration) {
     Tooltip_Body = (
-      <div className="text-gray-500 dark:text-gray-400 text-sm pointer-events-none select-none" style={Latin_Tooltip_Style}>
+      <div
+        className="text-muted-foreground text-sm pointer-events-none select-none"
+        style={{ ...Latin_Tooltip_Style, ...Surface_Muted_Style }}
+      >
         {Transliteration}
       </div>
     );

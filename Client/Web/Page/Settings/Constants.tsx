@@ -23,6 +23,7 @@ import {
   Type,
   AlignLeft,
   ScrollText,
+  Navigation as Navigation_Icon,
 } from "lucide-react";
 import type {
   Settings_Category,
@@ -151,9 +152,21 @@ const Appearance_Subcategories: Settings_Subcategory_Config[] = [
     icon: createElement(Palette, { className: "h-4 w-4" }),
   },
   {
-    id: "Page_Transition",
-    label: "Page Transition",
+    id: "Page",
+    label: "Page",
     icon: createElement(Layers, { className: "h-4 w-4" }),
+    children: [
+      {
+        id: "Navigation",
+        label: "Navigation",
+        icon: createElement(Navigation_Icon, { className: "h-4 w-4" }),
+      },
+      {
+        id: "Page_Transition",
+        label: "Page Transition",
+        icon: createElement(Layers, { className: "h-4 w-4" }),
+      },
+    ],
   },
 ];
 

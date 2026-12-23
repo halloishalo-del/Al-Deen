@@ -11,7 +11,21 @@ import { Browse_Path_To_Url, Same_Browse_Path, URL_To_Browse_Path } from "@/Libr
    TYPES — Taal-app
    ========================================================================== */
 
-export const ALL_LANGUAGES = ["English", "Nederlands", "Arabic", "Pashto"];
+export const ALL_LANGUAGES = ["English", "Dutch", "Arabic", "Pashto"];
+
+// Vertaalt de taalcode (Current_Language) naar de naam (Interface_Language)
+const CODE_TO_LANGUAGE: Record<string, string> = {
+  en: "English",
+  nl: "Dutch",
+  fr: "French",
+  ar: "Arabic",
+  ps: "Pashto",
+};
+
+const Language_To_Code = (Name: string): string =>
+  Object.keys(CODE_TO_LANGUAGE).find(
+    (Code) => CODE_TO_LANGUAGE[Code].toLowerCase() === Name.toLowerCase()
+  ) ?? "en";
 
 export interface Course {
   From_Language: string;
@@ -593,8 +607,16 @@ export function App_Provider({ children }: { children: ReactNode }) {
     (lang) => lang.toLowerCase() !== Current_Interface.toLowerCase()
   );
 
+  // Alleen cursussen van de huidige app-taal EN het huidige concept
+  // bepalen welke doeltalen al toegevoegd zijn. Een cursus voor een ander
+  // concept mag een taal niet uit de Add-lijst verbergen.
   const Active_Languages = ALL_LANGUAGES.filter((lang) =>
-    state.courses.some((course) => course.To_Language.toLowerCase() === lang.toLowerCase())
+    state.courses.some(
+      (course) =>
+        course.From_Language.toLowerCase() === Current_Interface.toLowerCase() &&
+        course.concept === state.Selected_Concept &&
+        course.To_Language.toLowerCase() === lang.toLowerCase()
+    )
   );
 
   const Inactive_Languages = ALL_LANGUAGES.filter(
@@ -713,6 +735,7 @@ export function App_Provider({ children }: { children: ReactNode }) {
         c.To_Language.toLowerCase() === course.To_Language.toLowerCase()
     );
     if (exists) return false;
+    Set_Current_Language(Language_To_Code(course.From_Language));
     setState((s) => ({
       ...s,
       courses: [...s.courses, course],
@@ -724,6 +747,7 @@ export function App_Provider({ children }: { children: ReactNode }) {
   };
 
   const Set_Active_Course = (course: Course) => {
+    Set_Current_Language(Language_To_Code(course.From_Language));
     setState((s) => ({
       ...s,
       Interface_Language: course.From_Language,
@@ -804,6 +828,12 @@ export function App_Provider({ children }: { children: ReactNode }) {
   const [Quran_Font, Set_Quran_Font] = useState<Quran_Font_Family>(initial.Quran_Font);
   const [fontSize, Set_Font_Size] = useState(initial.fontSize);
   const [Translation_Font_Size, Set_Translation_Font_Size] = useState(initial.Translation_Font_Size);
+
+  // Houd de interfacetaal van de taal-app gelijk aan de gekozen taal
+  useEffect(() => {
+    const Name = CODE_TO_LANGUAGE[Current_Language] ?? "English";
+    if (state.Interface_Language !== Name) Set_Interface_Language(Name);
+  }, [Current_Language, state.Interface_Language]);
 
   // Prayer Times Settings
   const [Prayer_Calculation_Method, Set_Prayer_Calculation_Method] = useState(initial.Prayer_Calculation_Method);

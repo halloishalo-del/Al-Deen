@@ -2,7 +2,6 @@
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { Layout } from "@Web/Component/UI/Layout/Index";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
-import { Surah_Header } from "@Web/Component/Quran/Surah/Header";
 import { Page_View } from "@Web/Component/Quran/Layout/Page/View";
 import { Ayah_List } from "@Web/Component/Quran/Layout/Ayah/List";
 import { Notes_Dialog } from "@Web/Component/Dialog/Notes";
@@ -386,14 +385,6 @@ const Surah = () => {
   return (
     <Layout Hide_Footer>
       <div style={{ fontSize: Arabic_Font_Size }} className="w-full max-w-[19em] mx-auto pt-0 px-0">
-        <Surah_Header
-          Surah={Surah_Meta}
-          Arabic_Font_Size={Arabic_Font_Size}
-          On_Info_Click={() => Set_Surah_Info_Dialog_State(true)}
-          On_Audio_Click={() => Set_Show_Audio_Player(true)}
-          On_Tafsir_Click={() => Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: 1 })}
-          On_Render_Click={() => Set_Render_Dialog({ Open: true, Mode: "render" })}
-        />
 
         <div ref={Container_Reference} className="w-full">
           {Is_Page_Layout ? (

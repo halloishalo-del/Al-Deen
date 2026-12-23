@@ -3,6 +3,7 @@ export {
   Use_Page_Transition,
   Use_Page_Transition_Optional,
   Use_Transition_Navigate,
+  Use_Transition_Close_Section,
   Use_Transition_Preview,
 } from "./Provider";
 export { Page_Transition_Viewport } from "./Viewport";

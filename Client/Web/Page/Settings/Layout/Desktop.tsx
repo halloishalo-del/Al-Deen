@@ -1,4 +1,5 @@
 import {
+  createElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,7 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { Scroll_Area } from "@Web/Component/UI/Scroll-Area";
+import { Cover_Clip } from "@Web/Component/UI/Page_Transition/Cover_Clip";
 import { Button } from "@Web/Component/UI/Button/Index";
 import {
   Use_Page_Transition_Optional,
@@ -23,6 +24,8 @@ import {
   type Expand_From_Element_Configuration,
 } from "@Web/Component/UI/Page_Transition/Type/Expand_From_Element";
 import { Cover_Surface_Provider } from "@Web/Component/UI/Page_Transition/Cover_Surface";
+import { Container_Scroll } from "@Web/Component/UI/Page_Transition/Header_Offset";
+import { Page_Transition_Types } from "@Web/Component/UI/Page_Transition/Type/Index";
 import { Use_UI } from "@Web/Context/UI";
 import {
   Get_Child_Subcategories,
@@ -31,13 +34,21 @@ import {
 } from "../Constants";
 import type { Settings_Category } from "../Types";
 
+// Onderste laag van Cover_Clip. De sidebar ligt op Cover_Clip_Z + 1: boven het
+// binnenmasker, onder het buitenmasker.
+const Cover_Clip_Z = 20;
+
 interface Desktop_Properties {
   Active_Category: Settings_Category;
   Active_Subcategory: string | null;
   Active_Child: string | null;
   On_Category_Change: (Category: Settings_Category) => void;
   On_Subcategory_Change: (Category: Settings_Category, Subcategory: string) => void;
-  On_Child_Change: (Child: string | null) => void;
+  On_Child_Change: (
+    Category: Settings_Category,
+    Subcategory: string,
+    Child: string
+  ) => void;
   children: ReactNode;
 }
 
@@ -82,45 +93,33 @@ const To_Rect = (Element: HTMLElement | null): Page_Transition_Origin | null => 
 
 // Vlak naast de sidebar, zonder spacing. De overlay telt de spacing er zelf
 // bij op, zodat een gewijzigde instelling direct zichtbaar is.
-// De Viewport schuift de pagina pas op zodra de cover er is. Bij het openen
-// van Settings staat de inhoud dus nog op de oude plek. Daarom meten we alleen
-// de breedte van de sidebar en rekenen met de plek waar alles uiteindelijk
-// staat, zodat de eerste cover dezelfde padding krijgt als elke volgende.
+// De container staat vast in het venster en krijgt zijn horizontale ruimte
+// zelf (zie Container_Padding_Left/Right). Hij ligt dus al vanaf het begin op
+// zijn eindplek en hoeft niet te wachten tot de Viewport de pagina opschuift.
+// Y en Height zijn niet meer van belang: Get_Target_Rect leest alleen X, Width
+// en Border_Radius, de rest komt uit Get_End_Rect.
 const Get_Base_Rect = (
   Content_Viewport: HTMLElement,
   Spacing: Cover_Spacing
 ): Page_Transition_Origin => {
   const Content = Content_Viewport.getBoundingClientRect();
-  const Container = (
-    Content_Viewport.parentElement ?? Content_Viewport
-  ).getBoundingClientRect();
   const Space = Spacing.Padding_Horizontal;
   const Is_RTL = getComputedStyle(Content_Viewport).direction === "rtl";
   // Use the radius of the actual rendered content viewport instead of
   // forcing the transition target to have square corners.
   const Target_Border_Radius = To_Rect(Content_Viewport)?.Border_Radius ?? 0;
 
-  const Final_Left =
-    Spacing.Padding_Horizontal + (Spacing.Content_Padding_Left ?? 0);
-  const Final_Right =
-    window.innerWidth -
-    (Spacing.Padding_Horizontal + (Spacing.Content_Padding_Right ?? 0));
-
   if (Is_RTL) {
-    const Offset = Math.max(0, Container.right - Content.right);
-    const Right = Final_Right - Offset + Space;
-
     return {
       X: 0,
       Y: Content.top,
-      Width: Math.max(0, Right),
+      Width: Math.max(0, Content.right + Space),
       Height: Content.height,
       Border_Radius: Target_Border_Radius,
     };
   }
 
-  const Offset = Math.max(0, Content.left - Container.left);
-  const Left = Final_Left + Offset - Space;
+  const Left = Content.left - Space;
 
   return {
     X: Left,
@@ -143,6 +142,17 @@ const Get_Rects = (
     Clip_Rect: null,
   };
 };
+
+// Zijruimte rond de bovenste buffer van een scrollcontainer. Settings scrolt
+// zoals Quran: de containers lopen van de bovenrand tot de onderrand van het
+// venster en de inhoud schuift onder de (transparante) header door. Bovenaan
+// de lijst houden we daarom zelf de ruimte voor de header vrij. De header
+// verbergt alleen als scrollTop > 0, dus in rust klopt deze ruimte altijd.
+const Header_Space = "var(--header-h, 64px)";
+const Scroll_Padding = 16;
+// Minimale beweging in px voordat een andere richting telt. Voorkomt flikkeren
+// door trackpad-inertie en rubber-banding aan de uiteinden.
+const Scroll_Direction_Threshold = 6;
 
 const Get_Default_Settings_Destination = () => {
   const First_Category = Settings_Categories[0];
@@ -178,6 +188,7 @@ export function Desktop({
   const Settings_Container_Ref = useRef<HTMLDivElement>(null);
   const Sidebar_Root_Ref = useRef<HTMLDivElement>(null);
   const Content_Viewport_Ref = useRef<HTMLDivElement>(null);
+  const Content_Scroll_Ref = useRef<HTMLDivElement>(null);
   const Did_Initial_Transition = useRef(false);
   // Ancestors van de vorige pagina kunnen tijdelijk zichtbaar moeten blijven
   // zolang de oude cover terugklapt. Deze tijdelijke uitbreiding wordt na de
@@ -226,8 +237,21 @@ export function Desktop({
   const Spacing_Ref = useRef(Spacing);
   Spacing_Ref.current = Spacing;
 
-  // Houdt de inhoud binnen de cover.
-  const [Inset, Set_Inset] = useState({ Top: 0, Right: 0, Bottom: 0, Left: 0 });
+  // Alleen transitietypes met een persistente cover (Expand From Element)
+  // gebruiken het contentvlak, de inset en het verbergen van de inhoud. Bij
+  // Move (of Page Transition uit) is de inhoud altijd gewoon zichtbaar.
+  const Cover_Active = Boolean(
+    Page_Transition_Enabled &&
+      Page_Transition_Types[Page_Transition_Type]?.Persists_Cover
+  );
+
+  // Houdt de inhoud horizontaal binnen de cover. Verticaal doen de maskers van
+  // Cover_Clip het knippen; de scrollcontainers zelf lopen over de volle hoogte.
+  const [Inset, Set_Inset] = useState({ Right: 0, Left: 0 });
+
+  // Het inhoudsvlak (tweede cover), voor het masker van Cover_Clip.
+  const [Cover_Target, Set_Cover_Target] =
+    useState<Page_Transition_Origin | null>(null);
 
   // Open de bovenliggende groepen van een rechtstreeks bezochte of actieve
   // instellingenpagina. Voeg ze toe zonder andere geopende groepen te sluiten.
@@ -264,25 +288,37 @@ export function Desktop({
     if (!Viewport) return;
 
     const Measure = () => {
-      if (!Page_Transition_Enabled) {
-        Set_Inset({ Top: 0, Right: 0, Bottom: 0, Left: 0 });
+      if (!Cover_Active) {
+        Set_Inset({ Right: 0, Left: 0 });
+        Set_Cover_Target(null);
         return;
       }
 
       const Content = Viewport.getBoundingClientRect();
       if (Content.width <= 0 || Content.height <= 0) return;
 
-      const Cover = Get_Target_Rect(
-        Spacing_Ref.current,
-        Get_Base_Rect(Viewport, Spacing_Ref.current)
+      const Base = Get_Base_Rect(Viewport, Spacing_Ref.current);
+      const Cover = Get_Target_Rect(Spacing_Ref.current, Base);
+
+      Set_Cover_Target((Previous) =>
+        Previous &&
+        Previous.X === Base.X &&
+        Previous.Width === Base.Width &&
+        Previous.Border_Radius === Base.Border_Radius
+          ? Previous
+          : Base
       );
 
-      Set_Inset({
-        Top: Math.max(0, Cover.Y - Content.top),
+      const Next = {
         Right: Math.max(0, Content.right - (Cover.X + Cover.Width)),
-        Bottom: Math.max(0, Content.bottom - (Cover.Y + Cover.Height)),
         Left: Math.max(0, Cover.X - Content.left),
-      });
+      };
+
+      Set_Inset((Previous) =>
+        Previous.Right === Next.Right && Previous.Left === Next.Left
+          ? Previous
+          : Next
+      );
     };
 
     Measure();
@@ -295,13 +331,52 @@ export function Desktop({
       window.removeEventListener("resize", Measure);
     };
   }, [
-    Page_Transition_Enabled,
+    Cover_Active,
     Spacing.Padding_Top,
     Spacing.Padding_Bottom,
     Spacing.Padding_Horizontal,
     Spacing.Content_Padding_Left,
     Spacing.Content_Padding_Right,
   ]);
+
+  // Meldt de scrollrichting van sidebar en inhoud aan de Header. Het venster
+  // scrolt hier niet, dus Use_Scroll_Direction ziet niets. Bovenaan de lijst is
+  // de header altijd zichtbaar. Omdat geen enkele container van hoogte
+  // verandert tijdens het verbergen, kan dit nooit zichzelf terugroepen.
+  useEffect(() => {
+    const Containers = [Sidebar_Root_Ref.current, Content_Scroll_Ref.current];
+    const Cleanups: Array<() => void> = [];
+
+    for (const Element of Containers) {
+      if (!Element) continue;
+
+      let Last_Top = Element.scrollTop;
+
+      const On_Scroll = () => {
+        const Top = Element.scrollTop;
+
+        if (Top <= 0) {
+          Last_Top = 0;
+          Container_Scroll.Set("up");
+          return;
+        }
+
+        const Delta = Top - Last_Top;
+        if (Math.abs(Delta) < Scroll_Direction_Threshold) return;
+
+        Last_Top = Top;
+        Container_Scroll.Set(Delta > 0 ? "down" : "up");
+      };
+
+      Element.addEventListener("scroll", On_Scroll, { passive: true });
+      Cleanups.push(() => Element.removeEventListener("scroll", On_Scroll));
+    }
+
+    return () => {
+      Cleanups.forEach((Cleanup) => Cleanup());
+      Container_Scroll.Set(null);
+    };
+  }, []);
 
   const Is_Transition_Done = Boolean(
     Transition_State &&
@@ -311,8 +386,19 @@ export function Desktop({
       Transition_State.Is_Settled
   );
 
-  const Is_Content_Visible = !Page_Transition_Enabled || Is_Transition_Done;
-  const Active_Panel = Page_Transition_Enabled ? Panel : undefined;
+  // Na een reload staat de main cover er al (hersteld door de Provider) zonder
+  // dat er een overlay is. Dan hoeven we niet op een settled overlay te wachten.
+  const Is_Main_Cover_Ready =
+    Is_Transition_Done ||
+    Boolean(
+      Transition_State &&
+        Transition_State.Is_Covered &&
+        !Transition_State.Is_Transitioning &&
+        Transition_State.Overlay_Mode === null
+    );
+
+  const Is_Content_Visible = !Cover_Active || Is_Transition_Done;
+  const Active_Panel = Cover_Active ? Panel : undefined;
 
   // Sluit de uitsluitend voor de oude bron geopende ancestors direct nadat
   // de oude cover is teruggevlogen, dus vóór de nieuwe cover wordt gestart.
@@ -320,15 +406,8 @@ export function Desktop({
     const Temporary = Temporary_Expansion_Ref.current;
     if (!Temporary) return;
 
-    Set_Expanded_Categories((Current) => {
-      const Next = new Set(Current);
-      for (const Category of Temporary.Categories) {
-        if (!Manually_Toggled_Expansion_Ref.current.has(`cat:${Category}`)) {
-          Next.delete(Category);
-        }
-      }
-      return Next;
-    });
+    // Sluit eerst de diepste laag. Wacht tot React die subcategorieën uit
+    // de DOM heeft gehaald voordat de bovenliggende categorie wordt gesloten.
     Set_Expanded_Subcategories((Current) => {
       const Next = new Set(Current);
       for (const Key of Temporary.Subcategories) {
@@ -339,8 +418,20 @@ export function Desktop({
       return Next;
     });
 
-    Temporary_Expansion_Ref.current = null;
-    Manually_Toggled_Expansion_Ref.current.clear();
+    requestAnimationFrame(() => {
+      Set_Expanded_Categories((Current) => {
+        const Next = new Set(Current);
+        for (const Category of Temporary.Categories) {
+          if (!Manually_Toggled_Expansion_Ref.current.has(`cat:${Category}`)) {
+            Next.delete(Category);
+          }
+        }
+        return Next;
+      });
+
+      Temporary_Expansion_Ref.current = null;
+      Manually_Toggled_Expansion_Ref.current.clear();
+    });
   }, []);
 
   // Houd de vorige pagina zichtbaar tijdens het sluiten van een bestaande
@@ -381,6 +472,7 @@ export function Desktop({
       Clicked_Element: HTMLElement | null,
       Path: string,
       Label: string,
+      Icon: ReactNode,
       Fallback: () => void
     ) => {
       const Wrapper = Sidebar_Root_Ref.current?.querySelector<HTMLElement>(
@@ -522,9 +614,7 @@ export function Desktop({
         }
 
         const Sidebar_Scroll_Container =
-          Sidebar_Root_Ref.current?.querySelector<HTMLElement>(
-            "[data-radix-scroll-area-viewport]"
-          ) ?? null;
+          Sidebar_Root_Ref.current;
 
         Transition_Navigate(
           Path,
@@ -532,6 +622,7 @@ export function Desktop({
           Label,
           {
             Variant: "Primary",
+            Icon,
             Opposite_Theme: true,
             Target_Position: Current_Rects.Target_Position,
             Clip_Rect: Current_Rects.Clip_Rect,
@@ -557,6 +648,18 @@ export function Desktop({
     ]
   );
 
+  // Page Transition uit bij het laden: de effect hieronder markeert zichzelf
+  // dan als klaar zonder categorie-cover te starten. Zet je Page Transition
+  // later aan, dan bestaat de main cover wel maar de categorie-cover niet.
+  // Zodra de cover (weer) actief wordt, mag de effect dus opnieuw starten.
+  const Was_Cover_Active = useRef(Cover_Active);
+  useEffect(() => {
+    if (Cover_Active && !Was_Cover_Active.current) {
+      Did_Initial_Transition.current = false;
+    }
+    Was_Cover_Active.current = Cover_Active;
+  }, [Cover_Active]);
+
   useEffect(() => {
     if (Did_Initial_Transition.current) return;
 
@@ -568,14 +671,82 @@ export function Desktop({
     const Default_Target = Get_Default_Settings_Destination();
 
     if (Is_Base_Settings) {
-      // /Settings is the entry point, not a sidebar navigation action.
-      // Select the default category once, but do not launch a second
-      // element-origin transition from the sidebar. That transition was
-      // competing with the category's own expand animation and produced
-      // the visible expand -> collapse -> expand sequence.
-      Did_Initial_Transition.current = true;
-      On_Category_Change(Default_Target.Category);
-      return;
+      // /Settings is the entry point. The default category must get its own
+      // cover (and History entry), exactly like a sidebar click. Otherwise only
+      // the main cover exists and closing Settings cannot run its two phases
+      // (category cover first, main cover second).
+      const Select_Default_Without_Cover = () => {
+        if (Did_Initial_Transition.current) return;
+        Did_Initial_Transition.current = true;
+        On_Category_Change(Default_Target.Category);
+      };
+
+      if (!Cover_Active || !Transition_State) {
+        Select_Default_Without_Cover();
+        return;
+      }
+
+      // Wait until the main cover (page -> Settings) has fully settled. This
+      // effect re-runs when Is_Transition_Done changes.
+      if (!Is_Main_Cover_Ready) {
+        // Safety net: never leave Settings without a selected category.
+        const Safety_Timer = window.setTimeout(Select_Default_Without_Cover, 2500);
+        return () => window.clearTimeout(Safety_Timer);
+      }
+
+      let Cancelled_Base = false;
+      let Base_Attempts = 0;
+
+      const Try_Start_Default = () => {
+        if (Cancelled_Base || Did_Initial_Transition.current) return;
+        Base_Attempts += 1;
+
+        const Default_Wrapper =
+          Sidebar_Root_Ref.current?.querySelector<HTMLElement>(
+            `[data-settings-key="cat:${Default_Target.Category}"]`
+          );
+        const Default_Button = Default_Wrapper
+          ? ((Default_Wrapper.querySelector(
+              'button, [role="button"], a'
+            ) as HTMLElement | null) ?? Default_Wrapper)
+          : null;
+        const Default_Rects = Get_Rects(
+          Content_Viewport_Ref.current,
+          Spacing_Ref.current
+        );
+
+        if ((!Default_Button || !Default_Rects) && Base_Attempts < 15) {
+          requestAnimationFrame(Try_Start_Default);
+          return;
+        }
+
+        Did_Initial_Transition.current = true;
+
+        const Default_Category_Config = Settings_Categories.find(
+          (Cat) => Cat.id === Default_Target.Category
+        );
+
+        // Same path as a sidebar click: Start_Overlay_From_Element falls back
+        // to a plain navigation when the button or rects are unavailable.
+        Start_Overlay_From_Element(
+          `cat:${Default_Target.Category}`,
+          Default_Button,
+          Default_Target.Path,
+          Default_Target.Label,
+          Default_Category_Config
+            ? createElement(Default_Category_Config.icon, {
+                className: "h-4 w-4",
+              })
+            : undefined,
+          () => On_Category_Change(Default_Target.Category)
+        );
+      };
+
+      const Base_Frame = requestAnimationFrame(Try_Start_Default);
+      return () => {
+        Cancelled_Base = true;
+        cancelAnimationFrame(Base_Frame);
+      };
     }
 
     let Cancelled = false;
@@ -635,11 +806,15 @@ export function Desktop({
             Matched_Sub?.label ||
             Matched_Category?.label ||
             Active_Category;
+        const Target_Icon =
+          Matched_Child?.icon ??
+          Matched_Sub?.icon ??
+          (Matched_Category
+            ? createElement(Matched_Category.icon, { className: "h-4 w-4" })
+            : undefined);
 
         const Sidebar_Scroll_Container =
-          Sidebar_Root_Ref.current?.querySelector<HTMLElement>(
-            "[data-radix-scroll-area-viewport]"
-          ) ?? null;
+          Sidebar_Root_Ref.current;
 
         Transition_Navigate(
           Target_Path,
@@ -647,6 +822,7 @@ export function Desktop({
           Target_Label,
           {
             Variant: "Primary",
+            Icon: Target_Icon,
             Opposite_Theme: true,
             Target_Position: Rects.Target_Position,
             Clip_Rect: Rects.Clip_Rect,
@@ -668,6 +844,10 @@ export function Desktop({
     On_Category_Change,
     Transition_Navigate,
     Page_Transition_Enabled,
+    Cover_Active,
+    Transition_State,
+    Is_Main_Cover_Ready,
+    Start_Overlay_From_Element,
   ]);
 
   const Handle_Category_Click = useCallback(
@@ -698,6 +878,9 @@ export function Desktop({
         Event?.currentTarget ?? null,
         Path,
         Label,
+        createElement(Settings_Categories.find((Item) => Item.id === Category)!.icon, {
+          className: "h-4 w-4",
+        }),
         () => On_Category_Change(Category)
       );
     },
@@ -743,6 +926,7 @@ export function Desktop({
         Event?.currentTarget ?? null,
         Path,
         Label,
+        Get_Subcategories(Category).find((Item) => Item.id === Subcategory)?.icon,
         () => On_Subcategory_Change(Category, Subcategory)
       );
     },
@@ -764,7 +948,10 @@ export function Desktop({
         Event?.currentTarget ?? null,
         Path,
         Label,
-        () => On_Child_Change(Child)
+        Get_Child_Subcategories(Category, Subcategory).find(
+          (Item) => Item.id === Child
+        )?.icon,
+        () => On_Child_Change(Category, Subcategory, Child)
       );
     },
     [On_Child_Change, Start_Overlay_From_Element]
@@ -776,31 +963,63 @@ export function Desktop({
       : "light"
     : "";
 
+  // Geometrie. De container staat vast in het venster, van boven- tot
+  // onderrand, los van Layout-spacer en Viewport-padding. Met cover krijgt hij
+  // zelf de zijruimte die de Viewport anders zou geven.
+  const Padding_Top = Spacing.Padding_Top ?? 0;
+  const Padding_Bottom = Spacing.Padding_Bottom ?? 0;
+  const Container_Padding_Left = Cover_Active
+    ? (Spacing.Padding_Horizontal ?? 0) + (Spacing.Content_Padding_Left ?? 0)
+    : 0;
+  const Container_Padding_Right = Cover_Active
+    ? (Spacing.Padding_Horizontal ?? 0) + (Spacing.Content_Padding_Right ?? 0)
+    : 0;
+
+  // Begin en einde van de lijsten. Zonder cover is dat de gewone
+  // 16px-buffer; met cover beginnen ze op de rand van de (zichtbare) cover.
+  const Sidebar_Padding_Top = `calc(${Header_Space} + ${
+    Cover_Active
+      ? Padding_Top + (Spacing.Content_Padding_Top ?? 0)
+      : Scroll_Padding
+  }px)`;
+  const Sidebar_Padding_Bottom = Cover_Active
+    ? Padding_Bottom + (Spacing.Content_Padding_Bottom ?? 0)
+    : Scroll_Padding;
+  // Het inhoudsvlak ligt een extra Padding binnen de main cover.
+  const Content_Padding_Top = `calc(${Header_Space} + ${
+    Cover_Active ? Padding_Top * 2 : Scroll_Padding
+  }px)`;
+  const Content_Padding_Bottom = Cover_Active
+    ? Padding_Bottom * 2
+    : Scroll_Padding;
+
   return (
     <>
-      <style>{`
-        .settings-scrollbar-hidden [data-radix-scroll-area-viewport] {
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-          overflow-anchor: none;
-        }
-        .settings-scrollbar-hidden [data-radix-scroll-area-viewport]::-webkit-scrollbar {
-          display: none;
-        }
-        .settings-scrollbar-hidden [data-radix-scroll-area-scrollbar] {
-          display: none !important;
-        }
-      `}</style>
+      <style>{`.settings-scroll{scrollbar-width:none;-ms-overflow-style:none}.settings-scroll::-webkit-scrollbar{display:none}`}</style>
       <div
         ref={Settings_Container_Ref}
-        className="relative w-full h-[calc(100dvh-var(--header-h,64px)-var(--main-pad-y,2rem)-var(--page-pad-y,0px))] min-h-0 flex items-stretch gap-4 overflow-hidden"
+        className="fixed inset-0 min-h-0 flex items-stretch gap-4"
+        style={{
+          paddingLeft: Container_Padding_Left,
+          paddingRight: Container_Padding_Right,
+        }}
       >
-        <aside className="shrink-0 w-64 h-full min-h-0 flex flex-col">
+        {/* Een vaste container is zelf een stacking context. De maskers moeten
+            daarom binnen dezelfde container staan als de sidebar (z 21), anders
+            tekent het binnenmasker (z 20) over de sidebar heen. */}
+        <Cover_Clip Z_Index={Cover_Clip_Z} Target_Position={Cover_Target} />
+        <aside
+          className={`relative shrink-0 h-full min-h-0 flex flex-col ${Cover_Active ? "w-64" : "w-72 pl-4"}`}
+          style={{ zIndex: Cover_Clip_Z + 1 }}
+        >
           <div
             ref={Sidebar_Root_Ref}
-            className="settings-scrollbar-hidden flex-1 min-h-0 h-full"
+            className="settings-scroll flex-1 min-h-0 overflow-y-auto"
+            style={{
+              paddingTop: Sidebar_Padding_Top,
+              paddingBottom: Sidebar_Padding_Bottom,
+            }}
           >
-            <Scroll_Area className="flex-1 min-h-0 h-full !rounded-none">
               <div className="flex flex-col gap-3 pt-4 pb-4 pl-4 pr-2">
                 {Settings_Categories.map((cat) => {
                   const Is_Active =
@@ -820,6 +1039,7 @@ export function Desktop({
                       >
                         <Button
                           Label={cat.label}
+                          Icon={createElement(cat.icon, { className: "h-4 w-4" })}
                           Variant="Primary"
                           Active={Is_Active}
                           Height={44}
@@ -860,6 +1080,7 @@ export function Desktop({
                                   >
                                     <Button
                                       Label={sub.label}
+                                      Icon={sub.icon}
                                       Variant="Primary"
                                       Active={Is_Sub_Active}
                                       Height={36}
@@ -921,7 +1142,6 @@ export function Desktop({
                   );
                 })}
               </div>
-            </Scroll_Area>
           </div>
         </aside>
 
@@ -931,18 +1151,24 @@ export function Desktop({
           style={{ color: Active_Panel?.Text_Color }}
         >
           <div
-            className="h-full w-full"
+            className="w-full h-full"
             style={{
               boxSizing: "border-box",
-              paddingTop: Page_Transition_Enabled ? Inset.Top : 0,
-              paddingRight: Page_Transition_Enabled ? Inset.Right : 0,
-              paddingBottom: Page_Transition_Enabled ? Inset.Bottom : 0,
-              paddingLeft: Page_Transition_Enabled ? Inset.Left : 0,
+              paddingRight: Cover_Active ? Inset.Right : 0,
+              paddingLeft: Cover_Active ? Inset.Left : 0,
             }}
           >
-            <Scroll_Area className="settings-scrollbar-hidden h-full w-full !rounded-none">
               <div
-                className="w-full overflow-x-hidden text-left px-4 pt-4 pb-4 transition-opacity duration-150"
+                ref={Content_Scroll_Ref}
+                className="settings-scroll h-full w-full overflow-y-auto overflow-x-hidden"
+                style={{
+                  paddingTop: Content_Padding_Top,
+                  paddingBottom: Content_Padding_Bottom,
+                  paddingRight: Cover_Active ? 0 : Scroll_Padding,
+                }}
+              >
+              <div
+                className="w-full text-left px-4 pt-4 pb-4 transition-opacity duration-150"
                 style={{
                   opacity: Is_Content_Visible ? 1 : 0,
                   visibility: Is_Content_Visible ? "visible" : "hidden",
@@ -957,7 +1183,7 @@ export function Desktop({
                   children
                 )}
               </div>
-            </Scroll_Area>
+              </div>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-// Client/Web/Component/Quran/Layout/Page/Page_View.tsx
+// Client/Web/Component/Quran/Layout/Page/View.tsx
 import React, { useMemo, useState, useRef } from "react";
 import { Use_App } from "@Web/Context/App";
 import { Page_Card } from "./Card";
@@ -94,8 +94,15 @@ function Get_KBK_Transliteration_Text(row: any): string | undefined {
   return row?.["Text"];
 }
 
+type KBK_Text_Row = {
+  Edition?: string;
+  Ayah?: number;
+  Kalimah?: number;
+  Text?: string;
+};
+
 function Build_Kalimah_Text_Map(
-  Rows: KBK_Translation[] | KBK_Transliteration[] | undefined,
+  Rows: KBK_Text_Row[] | undefined,
   Get_Edition: (row: any) => string | undefined,
   Get_Text: (row: any) => string | undefined
 ): Map<string, string> {
@@ -226,7 +233,9 @@ export function Page_View({
   Hide_Ayaat = false,
   Hide_Ayah_Markers = false,
   Page_Footer,
-}: Page_View_Properties) {
+  On_Info_Click,
+  On_Surah_Render_Click,
+}: Page_View_Properties & { On_Info_Click?: () => void; On_Surah_Render_Click?: () => void }) {
   const { Quran_Font } = Use_App();
   const [Hovered_Ayah, Set_Hovered_Ayah] = useState<number | null>(null);
 
@@ -248,7 +257,7 @@ export function Page_View({
 
   const Surah_Number = (Surah as any)["Surah"] ?? (Surah as any).id;
 
-  const { data: Surah_Details_Data, Is_Loading_Corpus_Data: Is_Surah_Loading } = useQuery<Surah_Details>({
+  const { data: Surah_Details_Data, isLoading: Is_Surah_Loading } = useQuery<Surah_Details>({
     queryKey: [
       "Surah_Details_Data",
       Surah_Number,
@@ -259,9 +268,8 @@ export function Page_View({
       Fetch_Surah_Details(Surah_Number, [], [], Requested_Translation_Editions, Requested_Transliteration_Editions),
     staleTime: 1000 * 60 * 30,
   });
-  console.log("RAW translation row sample:", Surah_Details_Data?.["Word_Translations"]?.slice(0, 5));
 
-  const { data: Fatihah_Details_Data, Is_Loading_Corpus_Data: Is_Fatihah_Loading } = useQuery<Surah_Details>({
+  const { data: Fatihah_Details_Data, isLoading: Is_Fatihah_Loading } = useQuery<Surah_Details>({
     queryKey: [
       "Surah_Details_Data",
       Fatihah_Surah_Number,
@@ -280,7 +288,7 @@ export function Page_View({
     enabled: Show_Arabic_Text,
   });
 
-  const { data: Page_Sections_Data, Is_Loading_Corpus_Data: Is_Page_Sections_Loading } = useQuery<Page_Sections>({
+  const { data: Page_Sections_Data, isLoading: Is_Page_Sections_Loading } = useQuery<Page_Sections>({
     queryKey: ["pageSectionsCorpus"],
     queryFn: Fetch_Page_Sections_Corpus,
     staleTime: 1000 * 60 * 60,
@@ -384,6 +392,8 @@ export function Page_View({
     }
   };
 
+  // Basmalah glyphs are sourced from Fatihah (Mushaf page 1), even when a
+  // different surah starts on a later physical Mushaf page.
   const Basmalah_Mushaf_Page = 1;
   const Basmalah_Font_Family = useMemo(
     () => Get_Page_Font_Family(Basmalah_Mushaf_Page),
@@ -514,34 +524,29 @@ export function Page_View({
   const Resolved_Lines = useMemo<Resolved_Kalimah[][]>(() => {
     if (!Kalimaat.length) return [];
 
-    const Line_Map = new Map<number, Kalimah_Entry[]>();
-    for (const Kalimah of Kalimaat) {
-      const Line_Number = (Kalimah as any)["Line"] ?? 1;
-      if (!Line_Map.has(Line_Number)) Line_Map.set(Line_Number, []);
-      Line_Map.get(Line_Number)!.push(Kalimah);
-    }
-
+    // Regelnummers beginnen op elke pagina opnieuw: start een nieuwe regel zodra het nummer
+    // verandert, in plaats van alle woorden met hetzelfde nummer samen te voegen.
     const Lines_Data: Resolved_Kalimah[][] = [];
+    let Previous_Line: number | null = null;
 
-    Array.from(Line_Map.entries())
-      .sort(([a], [b]) => a - b)
-      .forEach(([_, Line_Kalimaat]) => {
-        const line: Resolved_Kalimah[] = Line_Kalimaat.map((Kalimah) => {
-          const Ayah_ID = Kalimah["Ayah"];
-          const Ayah = Ayah_Map_With_KBK.get(Ayah_ID) ?? null;
-          const Is_Ayah_End = Last_Kalimah_Index_Per_Ayah.get(Ayah_ID) === Kalimah["Kalimah"];
+    [...Kalimaat]
+      .sort((a, b) => a["Ayah"] - b["Ayah"] || a["Kalimah"] - b["Kalimah"])
+      .forEach((Kalimah) => {
+        const Line_Number = (Kalimah as any)["Line"] ?? 1;
+        if (Line_Number !== Previous_Line) {
+          Lines_Data.push([]);
+          Previous_Line = Line_Number;
+        }
 
-          return {
-            Glyph: Pick_Raw_Arabic_Text(Kalimah, Arabic_Field),
-            Ayah: Ayah,
-            Kalimah_Index: Kalimah["Kalimah"] - 1,
-            Is_Ayah_End: Is_Ayah_End,
-            Is_Ayah_Marker: false,
-            Ayah_ID: Ayah_ID,
-          };
+        const Ayah_ID = Kalimah["Ayah"];
+        Lines_Data[Lines_Data.length - 1].push({
+          Glyph: Pick_Raw_Arabic_Text(Kalimah, Arabic_Field),
+          Ayah: Ayah_Map_With_KBK.get(Ayah_ID) ?? null,
+          Kalimah_Index: Kalimah["Kalimah"] - 1,
+          Is_Ayah_End: Last_Kalimah_Index_Per_Ayah.get(Ayah_ID) === Kalimah["Kalimah"],
+          Is_Ayah_Marker: false,
+          Ayah_ID: Ayah_ID,
         });
-
-        Lines_Data.push(line);
       });
 
     return Lines_Data;
@@ -589,7 +594,7 @@ export function Page_View({
     });
   }, [Pages, Layout_Line_References, Kalimah_Map, Ayah_Map_With_KBK, Last_Kalimah_Index_Per_Ayah, Arabic_Field, Resolved_Lines_Per_Page, Resolved_Lines]);
 
-  const Is_Loading_Corpus_Data = Is_Surah_Loading || Is_Page_Sections_Loading;
+  const Is_Loading_Corpus_Data = Is_Surah_Loading || Is_Page_Sections_Loading || (Show_Arabic_Text && Is_Fatihah_Loading);
 
   if (Is_Loading_Corpus_Data || !Active_Surah) {
     return (
@@ -604,11 +609,11 @@ export function Page_View({
   const Should_Show_Basmalah = Surah_ID !== 1 && Surah_ID !== 9 && Show_Arabic_Text;
 
   return (
-    <div id="Quran-Container" className="space-y-4">
+    <div id="Quran-Container" className="w-full min-w-0 max-w-none space-y-4">
       {Pages.map((page, Page_Index) => {
         const Page_Font_Family = Get_Page_Font_Family(page.Page_Number);
         const Show_Basmalah_On_This_Page = Page_Index === 0 && Should_Show_Basmalah;
-        const Container_Class = Page_Index === 0 ? "rounded-t-none rounded-b-[48px] mb-2" : "rounded-[48px] mb-2";
+        const Container_Class = "rounded-[48px]";
         const Lines_To_Render = Lines_For_All_Pages[Page_Index] || Resolved_Lines;
 
         const Page_Data_Object: Page_Ayaat = {
@@ -623,6 +628,9 @@ export function Page_View({
             Raw_Page_Data={page.Raw_Page}
             Page_Index={Page_Index}
             Surah_Number={Surah_ID}
+            Surah={Page_Index === 0 ? Active_Surah : undefined}
+            On_Info_Click={On_Info_Click}
+            On_Surah_Render_Click={On_Surah_Render_Click}
             Resolved_Lines={Lines_To_Render}
             Container_Class={Container_Class}
             Show_Arabic_Text={Show_Arabic_Text}
@@ -630,7 +638,8 @@ export function Page_View({
             Show_Basmalah_On_Page={Show_Basmalah_On_This_Page}
             Basmalah_Kalimaat={Basmalah_Words}
             Page_Font_Family={Page_Font_Family}
-            Basmalah_Page_Font_Family={Basmalah_Font_Family}
+            // Correct prop: Page_Card expects Basmalah_Font_Family, not Basmalah_Page_Font_Family.
+            Basmalah_Font_Family={Basmalah_Font_Family}
             Font_Class={Font_Class}
             Arabic_Font_Size={Arabic_Font_Size}
             Kalimah_Spacing={Kalimah_Spacing}

@@ -73,6 +73,7 @@ const Get_Entry_Transform = (Direction: Move_Direction) => {
 
 export const Move_Overlay = ({
   Label,
+  Icon,
   Mode,
   Configuration = Default_Move_Configuration.Light,
   On_Open_Done,
@@ -81,6 +82,7 @@ export const Move_Overlay = ({
   const { Page_Transition_Enabled } = Use_UI();
   const Panel_Ref = useRef<HTMLDivElement>(null);
   const Label_Ref = useRef<HTMLSpanElement>(null);
+  const Animations_Ref = useRef<{ Panel: Animation; Text: Animation } | null>(null);
   const Latest = useRef({ On_Open_Done, On_Close_Done });
   Latest.current = { On_Open_Done, On_Close_Done };
 
@@ -90,30 +92,37 @@ export const Move_Overlay = ({
     else if (Mode === "close") Latest.current.On_Close_Done();
   }, [Page_Transition_Enabled, Mode]);
 
+  const Duration = Number.isFinite(Configuration.Duration)
+    ? Math.max(1, Configuration.Duration)
+    : 800;
+  const Duration_Ref = useRef(Duration);
+  Duration_Ref.current = Duration;
+  const { Easing, Direction, BG_Color, Text_Color } = Configuration;
+
   useLayoutEffect(() => {
     const Panel = Panel_Ref.current;
     const Text = Label_Ref.current;
     if (!Panel || !Text) return;
 
-    const Entry_Transform = Get_Entry_Transform(Configuration.Direction);
+    const Entry_Transform = Get_Entry_Transform(Direction);
     const Start = {
       transform: Entry_Transform,
-      backgroundColor: Configuration.BG_Color,
+      backgroundColor: BG_Color,
     };
     const End = {
       transform: "translate3d(0, 0, 0)",
-      backgroundColor: Configuration.BG_Color,
+      backgroundColor: BG_Color,
     };
 
     Object.assign(Panel.style, Mode === "open" ? Start : End);
-    Text.style.color = Resolve_Move_Text_Color(Configuration);
+    Text.style.color = Text_Color || Get_Contrast_Color(BG_Color);
     Text.style.opacity = Mode === "open" ? "1" : "0";
 
     if (Mode === "hold") return;
 
     const Options: KeyframeAnimationOptions = {
-      duration: Configuration.Duration,
-      easing: Configuration.Easing,
+      duration: Duration_Ref.current,
+      easing: Easing,
       fill: "forwards",
       direction: Mode === "close" ? "reverse" : "normal",
     };
@@ -127,6 +136,10 @@ export const Move_Overlay = ({
       ],
       Options
     );
+    Animations_Ref.current = {
+      Panel: Panel_Animation,
+      Text: Text_Animation,
+    };
 
     Panel_Animation.onfinish = () => {
       if (Mode === "open") Latest.current.On_Open_Done();
@@ -137,8 +150,20 @@ export const Move_Overlay = ({
       Panel_Animation.onfinish = null;
       Panel_Animation.cancel();
       Text_Animation.cancel();
+      if (Animations_Ref.current?.Panel === Panel_Animation) {
+        Animations_Ref.current = null;
+      }
     };
-  }, [Mode, Configuration, Page_Transition_Enabled]);
+  }, [Mode, Direction, Easing, BG_Color, Text_Color, Page_Transition_Enabled]);
+
+  // Apply duration edits to the running animation without resetting its
+  // currentTime. This works for both the entering and reversing phases.
+  useLayoutEffect(() => {
+    const Active = Animations_Ref.current;
+    if (!Active) return;
+    Active.Panel.effect?.updateTiming({ duration: Duration });
+    Active.Text.effect?.updateTiming({ duration: Duration });
+  }, [Duration]);
 
   if (!Page_Transition_Enabled) return null;
 
@@ -178,7 +203,8 @@ export const Move_Overlay = ({
             whiteSpace: "nowrap",
           }}
         >
-          {Label}
+          {Icon}
+          {Label && <span>{Label}</span>}
         </span>
       </div>
     </div>,

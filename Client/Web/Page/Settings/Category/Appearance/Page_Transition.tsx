@@ -589,6 +589,7 @@ export function Page_Transition_Section() {
               On_Click={(Event) =>
                 Preview(Event?.currentTarget ?? null, "Test", {
                   Variant: "Primary",
+                  Icon: <Play size={16} />,
                 })
               }
             />

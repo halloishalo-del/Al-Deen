@@ -3,6 +3,34 @@ import { useMemo } from "react";
 import { Ayah_Card } from "./Card";
 import type { Ayah_List_Properties } from "../Types";
 
+type Data_Row = Record<string, any>;
+
+function Flatten_Array(Value: unknown): Data_Row[] {
+  return Array.isArray(Value) ? Value.flat() : [];
+}
+
+function Get_Data_Array(Value: unknown): Data_Row[] {
+  if (Array.isArray(Value)) return Value.flat();
+  if (Value && typeof Value === "object" && Array.isArray((Value as any).data)) {
+    return (Value as any).data.flat();
+  }
+  return [];
+}
+
+function Get_Ayah_ID(Item: Data_Row): number {
+  return Number(Item["Ayah"] ?? Item.Ayah ?? Item.Ayah_ID ?? Item.verse_number);
+}
+
+function Get_Word_Number(Item: Data_Row): number {
+  return Number(Item["Kalimah"] ?? Item.Kalimah ?? Item.word_number ?? 0);
+}
+
+type Surah_Header_Callbacks = {
+  On_Info_Click?: () => void;
+  On_Audio_Click?: () => void;
+  On_Surah_Render_Click?: () => void;
+};
+
 export function Ayah_List({
   Surah,
   Ayah,
@@ -28,140 +56,114 @@ export function Ayah_List({
   On_Tafsir_Click,
   On_Embed_Click,
   On_Render_Click,
-  Flush_First_Item_Top = true,
-}: Ayah_List_Properties) {
-  const Normalized_Ayaat = useMemo(() => {
-    if (!Ayah) return [];
-    if (Array.isArray(Ayah)) return Ayah.flat();
-    if (typeof Ayah === "object" && Array.isArray((Ayah as any).data)) {
-      return (Ayah as any).data.flat();
-    }
-    return [];
-  }, [Ayah]);
+  On_Info_Click,
+  On_Audio_Click,
+  On_Surah_Render_Click,
+}: Ayah_List_Properties & Surah_Header_Callbacks) {
+  const Normalized_Ayaat = useMemo(() => Get_Data_Array(Ayah), [Ayah]);
 
   const KBK_Translation_Map = useMemo(() => {
-    const Translation_Map = new Map<string, string>();
-    const List = Array.isArray(KBK_Translation) ? KBK_Translation.flat() : [];
+    const Result = new Map<string, string>();
 
-    for (const Item of List) {
+    for (const Item of Flatten_Array(KBK_Translation)) {
       if (!Item) continue;
+
       const Ayah_ID = Item["Ayah"] ?? Item.Ayah ?? Item.verse_number;
       const Word_Number = Item["Kalimah"] ?? Item.Kalimah ?? Item.word_number;
-      const Text_Content = Item["Text"] ?? Item.Translation ?? (Item as any).text;
+      const Text_Content = Item["Text"] ?? Item.Translation ?? Item.text;
 
-      if (Ayah_ID !== undefined && Word_Number !== undefined && Text_Content !== undefined) {
-        Translation_Map.set(`${Ayah_ID}:${Word_Number}`, Text_Content);
+      if (Ayah_ID != null && Word_Number != null && Text_Content != null) {
+        Result.set(`${Ayah_ID}:${Word_Number}`, Text_Content);
       }
     }
-    return Translation_Map;
+
+    return Result;
   }, [KBK_Translation]);
 
   const KBK_Transliteration_Map = useMemo(() => {
-    const Transliteration_Map = new Map<string, string>();
-    const List = Array.isArray(KBK_Transliteration) ? KBK_Transliteration.flat() : [];
+    const Result = new Map<string, string>();
 
-    for (const Item of List) {
+    for (const Item of Flatten_Array(KBK_Transliteration)) {
       if (!Item) continue;
+
       const Ayah_ID = Item["Ayah"] ?? Item.Ayah ?? Item.verse_number;
       const Word_Number = Item["Kalimah"] ?? Item.Kalimah ?? Item.word_number;
-      const Text_Content = Item["Text"] ?? Item.Transliteration ?? (Item as any).text;
+      const Text_Content = Item["Text"] ?? Item.Transliteration ?? Item.text;
 
-      if (Ayah_ID !== undefined && Word_Number !== undefined && Text_Content !== undefined) {
-        Transliteration_Map.set(`${Ayah_ID}:${Word_Number}`, Text_Content);
+      if (Ayah_ID != null && Word_Number != null && Text_Content != null) {
+        Result.set(`${Ayah_ID}:${Word_Number}`, Text_Content);
       }
     }
-    return Transliteration_Map;
+
+    return Result;
   }, [KBK_Transliteration]);
 
   const Kalimaat_By_Ayah = useMemo(() => {
-    const Kalimah_Map = new Map<number, any[]>();
-    const Kalimaat_Array = Array.isArray(Kalimah) ? Kalimah.flat() : [];
+    const Result = new Map<number, Data_Row[]>();
 
-    for (const Kalimah of Kalimaat_Array) {
-      if (!Kalimah) continue;
-      const Ayah_ID = Number(Kalimah["Ayah"] ?? Kalimah.Ayah ?? Kalimah.verse_number);
-      if (isNaN(Ayah_ID)) continue;
+    for (const Item of Flatten_Array(Kalimah)) {
+      if (!Item) continue;
 
-      const Existing = Kalimah_Map.get(Ayah_ID);
-      if (Existing) Existing.push(Kalimah);
-      else Kalimah_Map.set(Ayah_ID, [Kalimah]);
+      const Ayah_ID = Get_Ayah_ID(Item);
+      if (!Number.isFinite(Ayah_ID)) continue;
+
+      const Existing = Result.get(Ayah_ID);
+      if (Existing) Existing.push(Item);
+      else Result.set(Ayah_ID, [Item]);
     }
-    return Kalimah_Map;
+
+    return Result;
   }, [Kalimah]);
 
   const Translations_By_Ayah = useMemo(() => {
-    const Translation_Map = new Map<number, any[]>();
+    const Result = new Map<number, Data_Row[]>();
 
-    let Translation_Array: any[] = [];
-    if (Array.isArray(Translation)) {
-      Translation_Array = Translation.flat();
-    } else if (Translation && typeof Translation === "object" && Array.isArray((Translation as any).data)) {
-      Translation_Array = (Translation as any).data.flat();
+    for (const Item of Get_Data_Array(Translation)) {
+      if (!Item) continue;
+
+      const Ayah_ID = Get_Ayah_ID(Item);
+      if (!Number.isFinite(Ayah_ID)) continue;
+
+      const Translation_Text =
+        Item["Translation"] ?? Item.Text ?? Item["Text"] ?? Item.text ?? "";
+      const Entries = Result.get(Ayah_ID) ?? [];
+
+      Entries.push({
+        id: Item["Translator"] ?? Item.id ?? Item.translation_id,
+        name: Item["Translator"] ?? Item.author_name ?? Item.name,
+        Text: Translation_Text,
+        footnotes: Item["Footnote"] ?? Item.footnote,
+      });
+
+      Result.set(Ayah_ID, Entries);
     }
 
-    for (const Translation_Item of Translation_Array) {
-      if (!Translation_Item) continue;
-      const Ayah_ID = Number(
-        Translation_Item["Ayah"] ?? Translation_Item.Ayah ?? Translation_Item.verse_number
-      );
-      if (!isNaN(Ayah_ID)) {
-        const Translation_Text =
-          Translation_Item["Translation"] ??
-          Translation_Item.Text ??
-          Translation_Item["Text"] ??
-          (Translation_Item as any).text ??
-          "";
-        const Translation_List = Translation_Map.get(Ayah_ID) || [];
-        Translation_List.push({
-          id: Translation_Item["Translator"] ?? Translation_Item.id ?? Translation_Item.translation_id,
-          name: Translation_Item["Translator"] ?? Translation_Item.author_name ?? Translation_Item.name,
-          Text: Translation_Text,
-          footnotes: Translation_Item["Footnote"] ?? Translation_Item.footnote,
-        });
-        Translation_Map.set(Ayah_ID, Translation_List);
-      }
-    }
-    return Translation_Map;
+    return Result;
   }, [Translation]);
 
   const Transliterations_By_Ayah = useMemo(() => {
-    const Transliteration_Map = new Map<number, string>();
-    const Transliterations_Array = Array.isArray(Transliteration) ? Transliteration.flat() : [];
+    const Result = new Map<number, string>();
 
-    for (const Transliteration_Item of Transliterations_Array) {
-      if (!Transliteration_Item) continue;
-      const Ayah_ID = Number(
-        Transliteration_Item["Ayah"] ??
-          Transliteration_Item.Ayah ??
-          Transliteration_Item.verse_number
-      );
-      if (!isNaN(Ayah_ID) && !Transliteration_Map.has(Ayah_ID)) {
-        const Transliteration_Text =
-          Transliteration_Item["Transliteration"] ??
-          Transliteration_Item.Text ??
-          Transliteration_Item["Text"] ??
-          (Transliteration_Item as any).text ??
-          "";
-        Transliteration_Map.set(Ayah_ID, Transliteration_Text);
-      }
+    for (const Item of Flatten_Array(Transliteration)) {
+      if (!Item) continue;
+
+      const Ayah_ID = Get_Ayah_ID(Item);
+      if (!Number.isFinite(Ayah_ID) || Result.has(Ayah_ID)) continue;
+
+      const Text_Content =
+        Item["Transliteration"] ?? Item.Text ?? Item["Text"] ?? Item.text ?? "";
+
+      Result.set(Ayah_ID, Text_Content);
     }
-    return Transliteration_Map;
+
+    return Result;
   }, [Transliteration]);
 
-  if (!Normalized_Ayaat || Normalized_Ayaat.length === 0) {
-    return null;
-  }
+  if (Normalized_Ayaat.length === 0) return null;
 
   const Surah_Number = Number(Surah?.["Surah"] ?? (Surah as any)?.id ?? 1);
-
   return (
-    <div
-      className={
-        Flush_First_Item_Top
-          ? "space-y-4 [&>*:first-child]:!rounded-tl-none [&>*:first-child]:!rounded-tr-none"
-          : "space-y-4"
-      }
-    >
+    <div className="flex flex-col gap-4">
       {Normalized_Ayaat.map((Ayah_Item, Index) => {
         if (!Ayah_Item) return null;
 
@@ -172,41 +174,35 @@ export function Ayah_List({
             Ayah_Item.verse_number ??
             Index + 1
         );
-
         const Unique_Key = `Ayah-${Surah_Number}-${Ayah_ID}-${Index}`;
 
-        const Raw_Kalimaat = Kalimaat_By_Ayah.get(Ayah_ID) || [];
+        const Sorted_Kalimaat = [
+          ...(Kalimaat_By_Ayah.get(Ayah_ID) ?? []),
+        ].sort((Item_A, Item_B) => Get_Word_Number(Item_A) - Get_Word_Number(Item_B));
 
-        const Sorted_Kalimaat = [...Raw_Kalimaat].sort((Kalimah_A, Kalimah_B) => {
-          const A_Number = Number(Kalimah_A["Kalimah"] ?? Kalimah_A.Kalimah ?? Kalimah_A.word_number ?? 0);
-          const B_Number = Number(Kalimah_B["Kalimah"] ?? Kalimah_B.Kalimah ?? Kalimah_B.word_number ?? 0);
-          return A_Number - B_Number;
-        });
-
-        const Kalimaat_For_Ayah = Sorted_Kalimaat.map((Kalimah, Kalimah_Index) => {
-          const Word_Number = Kalimah["Kalimah"] ?? Kalimah.Kalimah ?? Kalimah.word_number ?? Kalimah_Index + 1;
+        const Kalimaat_For_Ayah = Sorted_Kalimaat.map((Item, Item_Index) => {
+          const Word_Number =
+            Item["Kalimah"] ?? Item.Kalimah ?? Item.word_number ?? Item_Index + 1;
           const KBK_Key = `${Ayah_ID}:${Word_Number}`;
 
           return {
-            ...Kalimah,
+            ...Item,
             Translation:
               KBK_Translation_Map.get(KBK_Key) ??
-              Kalimah.Translation ??
-              Kalimah.KBK_Translation ??
-              Kalimah.Translation,
+              Item.Translation ??
+              Item.KBK_Translation,
             Transliteration:
               KBK_Transliteration_Map.get(KBK_Key) ??
-              Kalimah.Transliteration ??
-              Kalimah.KBK_Transliteration ??
-              Kalimah.Transliteration,
+              Item.Transliteration ??
+              Item.KBK_Transliteration,
           };
         });
 
-        const Translations_For_Ayah = Translations_By_Ayah.get(Ayah_ID) || [];
-        const Ayah_Translation_Text = Translations_For_Ayah.length > 0 ? Translations_For_Ayah[0].Text : null;
-        const Ayah_Transliteration_Text = Transliterations_By_Ayah.get(Ayah_ID) || null;
-
-        const Arabic_Text = Ayah_Item["Arabic"] ?? Ayah_Item.Arabic ?? Ayah_Item.Text ?? (Ayah_Item as any).text ?? "";
+        const Translations_For_Ayah = Translations_By_Ayah.get(Ayah_ID) ?? [];
+        const Ayah_Translation_Text = Translations_For_Ayah[0]?.Text ?? null;
+        const Ayah_Transliteration_Text = Transliterations_By_Ayah.get(Ayah_ID) ?? null;
+        const Arabic_Text =
+          Ayah_Item["Arabic"] ?? Ayah_Item.Arabic ?? Ayah_Item.Text ?? Ayah_Item.text ?? "";
 
         return (
           <Ayah_Card
@@ -234,10 +230,15 @@ export function Ayah_List({
               }
             }}
             On_Notes_Click={() => On_Notes_Click?.(Ayah_ID, Arabic_Text)}
-            On_Share_Click={() => On_Share_Click?.(Ayah_ID, Arabic_Text, Ayah_Translation_Text ?? undefined)}
+            On_Share_Click={() =>
+              On_Share_Click?.(Ayah_ID, Arabic_Text, Ayah_Translation_Text ?? undefined)
+            }
             On_Tafsir_Click={() => On_Tafsir_Click?.(Ayah_ID)}
             On_Embed_Click={On_Embed_Click ? () => On_Embed_Click(Ayah_ID) : undefined}
             On_Render_Click={On_Render_Click ? () => On_Render_Click(Ayah_ID) : undefined}
+            On_Info_Click={Ayah_ID === 1 ? On_Info_Click : undefined}
+            On_Audio_Click={Ayah_ID === 1 ? On_Audio_Click : undefined}
+            On_Surah_Render_Click={Ayah_ID === 1 ? On_Surah_Render_Click : undefined}
           />
         );
       })}

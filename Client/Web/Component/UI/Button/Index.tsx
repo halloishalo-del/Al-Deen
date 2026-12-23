@@ -46,7 +46,18 @@ export interface Button_Properties {
   Style_Properties?: React.CSSProperties;
   "aria-label"?: string;
   "aria-pressed"?: boolean;
+  "aria-expanded"?: boolean;
+  "aria-controls"?: string;
   Type?: "button" | "submit" | "reset";
+
+  /**
+   * Dropdown-ondersteuning. Het uitgeklapte paneel hangt als overlay onder de
+   * knop (neemt geen ruimte in de layout in). Het Fluid-lichaam groeit met
+   * Expanded_Height mee, zodat knop en paneel één gooey vorm vormen.
+   * De hoogte wordt door de parent (Dropdown) geanimeerd.
+   */
+  Expanded_Height?: number;
+  Expanded_Content?: React.ReactNode;
 }
 
 const Default_Fluid: Gooey_Configuration =
@@ -165,7 +176,11 @@ export const Button: React.FC<Button_Properties> = ({
   Style_Properties,
   "aria-label": Aria_Label,
   "aria-pressed": Aria_Pressed,
+  "aria-expanded": Aria_Expanded,
+  "aria-controls": Aria_Controls,
   Type = "button",
+  Expanded_Height = 0,
+  Expanded_Content,
 }) => {
   const UI = Use_UI();
   const Transition = Use_Page_Transition_Optional();
@@ -326,6 +341,9 @@ export const Button: React.FC<Button_Properties> = ({
     Size === "sm" ? 32 : Size === "lg" ? 56 : Size === "icon" ? 48 : 48;
   const Actual_Height = Measured_Height > 0 ? Measured_Height : Height ?? Fallback_Min_Height;
   const Actual_Width = Is_Icon_Only ? Width ?? Actual_Height : Width;
+  const Has_Expansion =
+    Expanded_Content !== undefined && Expanded_Content !== null;
+  const Is_Expanded = Expanded_Height > 0.5;
 
   const Fluid_Wanted =
     !Is_System_Renderer && !!Configuration?.Gooey?.Enabled;
@@ -450,9 +468,11 @@ export const Button: React.FC<Button_Properties> = ({
         ref={Transition_Element_Reference}
         className={Class_Name_String}
         style={{
+          position: "relative",
           display: "inline-block",
           width: Width !== undefined ? `${Width}px` : Is_Icon_Only ? undefined : "100%",
           height: Height !== undefined ? `${Height}px` : undefined,
+          zIndex: Has_Expansion ? 40 : undefined,
         }}
       >
         <button
@@ -461,12 +481,36 @@ export const Button: React.FC<Button_Properties> = ({
           disabled={Disabled}
           aria-label={Resolved_Aria_Label}
           aria-pressed={Aria_Pressed}
+          aria-expanded={Aria_Expanded}
+          aria-controls={Aria_Controls}
           onClick={Handle_Click}
           style={Native_Style}
         >
           {Icon}
           {Label}
         </button>
+
+        {/* System: geen Fluid, het paneel opent met native kleuren. */}
+        {Has_Expansion && (
+          <div
+            style={{
+              position: "absolute",
+              top: "100%",
+              left: 0,
+              width: "100%",
+              height: `${Expanded_Height}px`,
+              overflow: "hidden",
+              boxSizing: "border-box",
+              zIndex: 40,
+              colorScheme: Native_Color_Mode.toLowerCase() as "light" | "dark",
+              background: "Canvas",
+              color: "CanvasText",
+              border: Is_Expanded ? "1px solid GrayText" : "none",
+            }}
+          >
+            {Expanded_Content}
+          </div>
+        )}
       </div>
     );
   }
@@ -477,6 +521,7 @@ export const Button: React.FC<Button_Properties> = ({
       style={{
         position: "relative",
         display: "inline-block",
+        zIndex: Has_Expansion ? 40 : undefined,
         width: Width !== undefined
           ? `${Width}px`
           : Is_Icon_Only
@@ -538,9 +583,12 @@ export const Button: React.FC<Button_Properties> = ({
         >
           <Fluid
             Is_Hovered={Active || Is_Hovered}
-            Is_Pressed={Is_Pressed}
+            // Een uitgeklapt lichaam wordt niet ingedrukt: de squash van Fluid
+            // schaalt het hele lichaam en zou het paneel laten verspringen.
+            Is_Pressed={Is_Pressed && !Is_Expanded}
             Width={Is_Icon_Only ? Actual_Width ?? Measured_Width : Measured_Width}
-            Height={Actual_Height}
+            Height={Actual_Height + Expanded_Height}
+            Splash_Height={Has_Expansion ? Actual_Height : undefined}
             Color={Resolved_Background_Color}
             Configuration={Fluid_Configuration_Data}
             Corner_Radius={Resolved_Border_Radius}
@@ -555,6 +603,8 @@ export const Button: React.FC<Button_Properties> = ({
         disabled={Disabled}
         aria-label={Resolved_Aria_Label}
         aria-pressed={Aria_Pressed}
+        aria-expanded={Aria_Expanded}
+        aria-controls={Aria_Controls}
         className={Class_Names(
           "flex items-center justify-center shrink-0 relative select-none cursor-pointer overflow-hidden",
           Class_Name_String
@@ -670,6 +720,27 @@ export const Button: React.FC<Button_Properties> = ({
           {Label && <span>{Label}</span>}
         </span>
       </motion.button>
+
+      {Has_Expansion && (
+        <div
+          style={{
+            position: "absolute",
+            top: Actual_Height,
+            left: 0,
+            width: "100%",
+            height: `${Expanded_Height}px`,
+            overflow: "hidden",
+            zIndex: 10,
+            color: Resolved_Text_Color,
+            // Tekent Fluid het lichaam, dan is het paneel transparant en zit
+            // de kleur al in de gooey vorm. Anders krijgt het paneel zelf de kleur.
+            backgroundColor: Body_Is_Drawn ? "transparent" : Resolved_Background_Color,
+            borderRadius: `0 0 ${Resolved_Border_Radius}px ${Resolved_Border_Radius}px`,
+          }}
+        >
+          {Expanded_Content}
+        </div>
+      )}
     </div>
   ); 
 };

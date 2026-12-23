@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useCallback,
 } from "react";
+import { useLocation } from "react-router-dom";
 
 import type {
   Button_Configuration_Map,
@@ -65,7 +66,12 @@ import {
   type UI_General_Settings,
   type UI_Storage,
   type UI_Theme_Selection,
+  type UI_Nav_Mode,
+  type UI_Navigation_ID,
+  type UI_Start_Page,
+  DEFAULT_UI_NAVIGATION,
 } from "@Web/Context/UI_Storage";
+import { Navigation_Bar } from "@Web/Component/UI/Page/Navigation_Bar";
 
 /* -------------------------------------------------------------------------- */
 /* Compatibility types                                                        */
@@ -589,6 +595,15 @@ export interface UI_Context_Type {
   /** Full central storage object, including migrated Button and Accordion. */
   Storage: UI_Storage;
 
+  // Primary navigation preferences.
+  navMode: UI_Nav_Mode;
+  pinnedIds: UI_Navigation_ID[];
+  startPage: UI_Start_Page;
+  Set_Start_Page: (Value: UI_Start_Page) => void;
+  Set_Nav_Mode: (Value: UI_Nav_Mode) => void;
+  Set_Pinned_Ids: (Value: UI_Navigation_ID[]) => void;
+  Reset_Navigation_Settings: () => void;
+
   /** New global Design + Theme choices. */
   Design: UI_Design_Selection;
   Theme_Selection: UI_Theme_Selection;
@@ -811,6 +826,7 @@ export const UI_Provider: React.FC<{ children: React.ReactNode }> = ({
     return {
       ...Loaded,
       Page_Transition: Loaded.Page_Transition ?? Defaults.Page_Transition,
+      Navigation: Loaded.Navigation ?? Defaults.Navigation,
       Element: {
         ...Loaded.Element,
         Container: Loaded.Element?.Container ?? Defaults.Element.Container,
@@ -825,6 +841,61 @@ export const UI_Provider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     Save_UI_Storage(Storage);
   }, [Storage]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Primary navigation                                                      */
+  /* ---------------------------------------------------------------------- */
+
+  const navMode = Storage.Navigation.navMode;
+  const pinnedIds = Storage.Navigation.pinnedIds;
+  const startPage = Storage.Navigation.startPage;
+
+  const Set_Start_Page = useCallback((Value: UI_Start_Page) => {
+    Set_Storage((Previous) => {
+      const Effective_Value = Previous.Navigation.navMode === "bar" && Value === "home" ? "quran" : Value;
+      return {
+        ...Previous,
+        Navigation: {
+          ...Previous.Navigation,
+          startPage: Effective_Value,
+        },
+      };
+    });
+  }, []);
+
+  const Set_Nav_Mode = useCallback((Value: UI_Nav_Mode) => {
+    Set_Storage((Previous) => ({
+      ...Previous,
+      Navigation: {
+        ...(Previous.Navigation ?? DEFAULT_UI_NAVIGATION),
+        navMode: Value,
+        startPage: Value === "bar" && Previous.Navigation.startPage === "home" ? "quran" : Previous.Navigation.startPage,
+        pinnedIds: Previous.Navigation.pinnedIds,
+      },
+    }));
+  }, []);
+
+  const Set_Pinned_Ids = useCallback((Value: UI_Navigation_ID[]) => {
+    const Safe_IDs = Array.from(new Set(Value.filter((ID) => ID !== "more")));
+    Set_Storage((Previous) => ({
+      ...Previous,
+      Navigation: {
+        ...(Previous.Navigation ?? DEFAULT_UI_NAVIGATION),
+        pinnedIds: Safe_IDs,
+      },
+    }));
+  }, []);
+
+  const Reset_Navigation_Settings = useCallback(() => {
+    Set_Storage((Previous) => ({
+      ...Previous,
+      Navigation: {
+        navMode: DEFAULT_UI_NAVIGATION.navMode,
+        pinnedIds: [...DEFAULT_UI_NAVIGATION.pinnedIds],
+        startPage: DEFAULT_UI_NAVIGATION.startPage,
+      },
+    }));
+  }, []);
 
   /* ---------------------------------------------------------------------- */
   /* System Design + Theme resolution                                        */
@@ -2383,7 +2454,13 @@ export const UI_Provider: React.FC<{ children: React.ReactNode }> = ({
     Reset_Button_To_Defaults();
     Reset_Container_To_Defaults();
     Reset_Page_Transition();
-  }, [Reset_Button_To_Defaults, Reset_Container_To_Defaults, Reset_Page_Transition]);
+    Reset_Navigation_Settings();
+  }, [
+    Reset_Button_To_Defaults,
+    Reset_Container_To_Defaults,
+    Reset_Page_Transition,
+    Reset_Navigation_Settings,
+  ]);
 
   /* ---------------------------------------------------------------------- */
   /* Context value                                                            */
@@ -2392,6 +2469,13 @@ export const UI_Provider: React.FC<{ children: React.ReactNode }> = ({
   const contextValue = useMemo<UI_Context_Type>(
     () => ({
       Storage,
+      navMode,
+      pinnedIds,
+      startPage,
+      Set_Start_Page,
+      Set_Nav_Mode,
+      Set_Pinned_Ids,
+      Reset_Navigation_Settings,
       Design: Storage.Design,
       Theme_Selection: Storage.Theme,
       Resolved_Design,
@@ -2494,6 +2578,13 @@ export const UI_Provider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       Storage,
+      navMode,
+      pinnedIds,
+      startPage,
+      Set_Start_Page,
+      Set_Nav_Mode,
+      Set_Pinned_Ids,
+      Reset_Navigation_Settings,
       Resolved_Design,
       Resolved_Renderer,
       Resolved_Theme,
@@ -2595,7 +2686,17 @@ interface UI_Properties {
 export const UI: React.FC<UI_Properties> & {
   Provider: React.FC<{ children: React.ReactNode }>;
 } = ({ children, Hide_Footer }) => {
-  return <Layout Hide_Footer={Hide_Footer}>{children}</Layout>;
+  const { navMode, pinnedIds, startPage } = Use_UI();
+  const Location = useLocation();
+  const Is_Settings_Page = Location.pathname === "/Settings" || Location.pathname.startsWith("/Settings/");
+  const Show_Navigation_Bar = navMode === "bar" && !Is_Settings_Page;
+
+  return (
+    <Layout Hide_Footer={Hide_Footer}>
+      {children}
+      {Show_Navigation_Bar && <Navigation_Bar pinnedIds={pinnedIds} startPage={startPage} />}
+    </Layout>
+  );
 };
 
 UI.Provider = UI_Provider;

@@ -7,8 +7,8 @@ import { FullPageDialog } from "@Web/Component/UI/full-page-dialog";
 import { Use_App } from "@Web/Context/App";
 import { Use_Course_Language } from "@/Hook/Use-Course-Language";
 import { Use_Custom_Collections } from "@/Hook/Use-Custom-Collections";
-import { Supported_Language, International_Language } from "@/Library/Language-Types";
-import { Get_Full_Language_Corpus, Get_Vocabulary_List } from "@/Library/Language-API";
+import { Supported_Language, International_Language } from "@/Library/Ilm-Types";
+import { Get_Full_Language_Corpus, Get_Vocabulary_List } from "@/Library/Ilm-API";
 
 // Legacy short-code → International_Language map used by the UI layer
 const TO_I18N: Record<string, International_Language> = {

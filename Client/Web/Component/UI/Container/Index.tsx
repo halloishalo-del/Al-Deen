@@ -16,6 +16,9 @@ export interface Container_Properties {
   /** Optional title. In System Design it is rendered as unstyled HTML text. */
   Title?: string;
 
+  /** Render the title between the first child and the remaining children. */
+  Title_After_First_Child?: boolean;
+
   /**
    * Force the Light/Dark surface for Default and Custom designs.
    * Ignored by the transparent System renderer.
@@ -59,6 +62,7 @@ export const Container = forwardRef<HTMLDivElement, Container_Properties>(
     {
       children,
       Title,
+      Title_After_First_Child = false,
       Theme,
       Color,
       Class_Name_String,
@@ -114,6 +118,14 @@ export const Container = forwardRef<HTMLDivElement, Container_Properties>(
       [Is_Dark]
     );
 
+    const Child_Array = React.Children.toArray(children);
+    const First_Child = Child_Array[0] ?? null;
+    const Remaining_Children = Child_Array.slice(1);
+
+    const Children_With_Positioned_Title = Title_After_First_Child && Title
+      ? <>{First_Child}{Title ? <div>{Title}</div> : null}{Remaining_Children}</>
+      : children;
+
     // System renderer: deliberately do not apply the visual configuration.
     // Style_Properties and Class_Name_String remain supported as explicit
     // caller-level layout hooks for backwards compatibility.
@@ -138,8 +150,8 @@ export const Container = forwardRef<HTMLDivElement, Container_Properties>(
                 ...Style_Properties,
               }}
             >
-              {Title ? <div>{Title}</div> : null}
-              {children}
+              {!Title_After_First_Child && Title ? <div>{Title}</div> : null}
+              {Children_With_Positioned_Title}
             </div>
           </div>
         </Cover_Surface_Provider>
@@ -297,8 +309,11 @@ export const Container = forwardRef<HTMLDivElement, Container_Properties>(
               />
             )}
 
-            {Title_Position === "Inside" && Title_Element}
-            {children}
+            {Title_After_First_Child && Title ? (
+              <>{First_Child}{Title_Element}{Remaining_Children}</>
+            ) : (
+              <>{Title_Position === "Inside" && Title_Element}{children}</>
+            )}
           </div>
         </div>
       </Cover_Surface_Provider>

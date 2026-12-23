@@ -3,8 +3,6 @@ import type { Translation_Keys } from "./en";
 export const nl: Translation_Keys = {
   nav: {
     home: "Home",
-    Quran: "Koran",
-    Hadith: "Hadith",
     duas: "Smeekbeden",
     feedback: "Feedback",
     help: "Help",

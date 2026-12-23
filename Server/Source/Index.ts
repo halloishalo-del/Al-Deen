@@ -47,22 +47,6 @@ import {
   Get_Available_KBK_Transliterations as Get_Hadith_Word_By_Word_Transliterations,
 } from "./API/Hadith.js";
 
-import {
-  Supported_Language,
-  Get_Vocabulary,
-  Get_Vocabulary_By_Slug,
-  Get_Grammar,
-  Get_Grammar_By_Slug,
-  Get_Lessons,
-  Get_Lesson_By_Slug,
-} from "./API/Language.js";
-
-import {
-  Get_Chess_Levels,
-  Get_All_Puzzles,
-  Get_Puzzle_By_FEN,
-} from "./API/Chess.js";
-
 const File_Name: string = File_URL_To_Path(import.meta.url);
 const Directory_Name: string = Path_Module.dirname(File_Name);
 
@@ -95,13 +79,14 @@ Express_Application.use(
 // ==========================================
 Express_Application.get("/API/Download/*splat", (Request_Object: Request, Response_Object: Response) => {
   try {
-    const Raw_Path_String = Request_Object.params.splat || Request_Object.params[0] || "";
+    const Splat = (Request_Object.params as Record<string, string | string[]>).splat ?? "";
+    const Raw_Path_String = Array.isArray(Splat) ? Splat.join("/") : Splat;
 
     if (!Raw_Path_String) {
       return Response_Object.status(400).json({ error: "Path parameter is required." });
     }
 
-    const Normalized_Path = Path_Module.Normalize_Slug_String(Raw_Path_String).replace(/^(\.\.[\/\\])+/, '');
+    const Normalized_Path = Path_Module.normalize(Raw_Path_String).replace(/^(\.\.[\/\\])+/, '');
     const Target_File_Path = Path_Module.join(Asset_Corpus_Directory_Path, Normalized_Path);
 
     if (!Target_File_Path.startsWith(Asset_Corpus_Directory_Path)) {
@@ -476,122 +461,10 @@ Express_Application.get("/API/RAG", async (Request_Object: Request, Response_Obj
   }
 });
 
-// ==========================================
-// 6. LANGUAGE ROUTE
-// ==========================================
-Express_Application.get("/api/language-Corpus", (Req: Request, Res: Response): void => {
-  const Language = Req.query.lang as string;
-  if (!Language) {
-    Res.status(400).json({ error: "Missing required query parameter: 'lang'." });
-    return;
-  }
-
-  const Code_To_Name_Map: Record<string, Supported_Language> = {
-    nl: "Dutch",
-    en: "English",
-    ar: "Arabic",
-    ps: "Pashto",
-  };
-
-  const Full_Language_Name: Supported_Language =
-    Code_To_Name_Map[Language] || (Language as Supported_Language);
-
-  const Type = Req.query.type as string;
-  const Category = Req.query.category as string;
-  const Subcategory = Req.query.subcategory as string;
-  const Level = Req.query.level as string;
-  const Slug = Req.query.slug as string;
-
-  try {
-    if (Slug) {
-      if (Type === 'vocabulary') {
-        const item = Get_Vocabulary_By_Slug(Full_Language_Name, Slug);
-        if (!item) { Res.status(404).json({ error: `Vocabulary item '${Slug}' not found.` }); return; }
-        Res.json(item);
-        return;
-      }
-      if (Type === 'grammar') {
-        const item = Get_Grammar_By_Slug(Full_Language_Name, Slug);
-        if (!item) { Res.status(404).json({ error: `Grammar rule '${Slug}' not found.` }); return; }
-        Res.json(item);
-        return;
-      }
-      if (Type === 'lessons') {
-        const item = Get_Lesson_By_Slug(Full_Language_Name, Slug);
-        if (!item) { Res.status(404).json({ error: `Lesson '${Slug}' not found.` }); return; }
-        Res.json(item);
-        return;
-      }
-    }
-
-    if (Type === 'vocabulary') {
-      Res.json({ vocabulary: Get_Vocabulary(Full_Language_Name, Category, Subcategory) });
-      return;
-    }
-
-    if (Type === 'grammar') {
-      Res.json({ grammar: Get_Grammar(Full_Language_Name, Category, Subcategory) });
-      return;
-    }
-
-    if (Type === 'lessons') {
-      Res.json({ lessons: Get_Lessons(Full_Language_Name, Level) });
-      return;
-    }
-
-    Res.json({
-      vocabulary: Get_Vocabulary(Full_Language_Name),
-      grammar: Get_Grammar(Full_Language_Name),
-      lessons: Get_Lessons(Full_Language_Name),
-    });
-  } catch (Error: any) {
-    console.error("[API Error] Failed serving /api/language-Corpus:", Error);
-    Res.status(500).json({ error: Error.message || "Failed to query language database." });
-  }
-});
-
-// ==========================================
-// 7. CHESS ROUTE
-// ==========================================
-Express_Application.get("/api/chess", (Req: Request, Res: Response): void => {
-  const FEN = Req.query.fen as string;
-  const Puzzles_Only = Req.query.puzzles === 'true';
-  const Levels_Only = Req.query.levels === 'true';
-
-  try {
-    if (FEN) {
-      const Puzzle = Get_Puzzle_By_FEN(FEN);
-      if (!Puzzle) {
-        Res.status(404).json({ error: `Puzzle with FEN '${FEN}' not found.` });
-        return;
-      }
-      Res.json(Puzzle);
-      return;
-    }
-
-    if (Puzzles_Only) {
-      Res.json({ puzzles: Get_All_Puzzles() });
-      return;
-    }
-
-    if (Levels_Only) {
-      Res.json({ levels: Get_Chess_Levels() });
-      return;
-    }
-
-    const Levels = Get_Chess_Levels();
-    const Puzzles = Get_All_Puzzles();
-    Res.json({ levels: Levels, puzzles: Puzzles });
-  } catch (Error: any) {
-    console.error("[API Error] Failed serving /api/chess:", Error);
-    Res.status(500).json({ error: Error.message || "Failed to query chess data." });
-  }
-});
-
 Express_Application.use("/api", Render_Surah_Router);
 
 // ==========================================
-// 8. HTTP & WEBSOCKET PROXY SERVER
+// 7. HTTP & WEBSOCKET PROXY SERVER
 // ==========================================
 const HTTP_Server = createServer(Express_Application);
 

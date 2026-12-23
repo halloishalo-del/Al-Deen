@@ -1,4 +1,4 @@
-import { Default_Expand_From_Element_Configuration } from "../Type/Expand_From_Element";
+import { Default_Expand_From_Element_Configuration } from "../Type/Expand_From_Element_Defaults";
 import { Default_Move_Configuration } from "../Type/Move";
 import type {
   Page_Transition_Configuration_Map,

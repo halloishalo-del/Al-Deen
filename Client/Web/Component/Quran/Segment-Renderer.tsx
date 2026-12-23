@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Ayah_Card } from "@Web/Component/Quran/Layout/Ayah/Card";
 import { Page_Card } from "@Web/Component/Quran/Layout/Page/Card";
-import { Surah_Header } from "@Web/Component/Quran/Surah/Header";
 import { Surah_Info_Dialog } from "@Web/Component/Dialog/Surah-Info";
 import { Tafsir_Dialog } from "@Web/Component/Dialog/Tafsir";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
@@ -312,16 +311,6 @@ export function Segment_Renderer({ Segments }: Properties) {
 
           return (
             <div key={g.Surah_ID} className="w-full">
-              <Surah_Header
-                Surah={Surah}
-                Font_Class={Font_Class}
-                Arabic_Font_Size={Arabic_Font_Size}
-                On_Info_Click={() => Set_Surah_Info_Dialog_State({ Open: true, Surah_ID: Surah.id })}
-                On_Tafsir_Click={() =>
-                  Set_Tafsir_Dialog_State({ Open: true, Surah_ID: Surah.id, Ayah_ID: g.Start_Ayah })
-                }
-                On_Audio_Click={() => Set_Audio_Player_State({ Open: true, Surah_ID: Surah.id })}
-              />
 
               {Is_Page_Layout ? (
                 <Page_Card

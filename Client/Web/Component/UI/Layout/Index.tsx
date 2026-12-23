@@ -46,6 +46,12 @@ function Layout_Root({ children }: Layout_Properties) {
   Boolean(Page_Transition_Enabled) &&
   (Is_Settings_Path || Boolean(Transition?.Is_Covered));
 
+  // Gewone pagina's houden de eigen padding van <main> ook met een cover; de
+  // padding van de cover komt daar vanuit de Viewport bovenop. Settings is de
+  // uitzondering: die heeft een vaste hoogte, een sidebar en meet zijn eigen cover
+  // uit, en regelt zijn ruimte zelf.
+  const Skip_Main_Padding = Has_Cover && Is_Settings_Path;
+
   const Handle_Header_Height = useCallback((Height: number) => {
     Last_Header_Height = Height;
 
@@ -81,9 +87,9 @@ function Layout_Root({ children }: Layout_Properties) {
         {
           // Door Desktop (Settings) gebruikt voor een vaste hoogte.
           "--header-h": `${Show_Header ? Header_Height : 0}px`,
-          // Echte verticale padding van <main>: pt-4 + pb-4 zonder cover. Met
-          // cover heeft <main> er geen; de Viewport regelt die zelf.
-          "--main-pad-y": Has_Cover ? "0px" : "2rem",
+          // Echte verticale padding van <main>: pt-4 + pb-4. Alleen Settings met
+          // cover heeft er geen; de Viewport regelt die daar zelf.
+          "--main-pad-y": Skip_Main_Padding ? "0px" : "2rem",
         } as React.CSSProperties
       }
     >
@@ -105,9 +111,9 @@ function Layout_Root({ children }: Layout_Properties) {
         <main
           className={Class_Names(
             "flex-1",
-            // Cover: de cover zit 16px (px-4) en 8px (pt-2) / 16px (pb-4) van
-            // de rand. Hier komt px-2 en py-4 binnen de cover bovenop.
-            Has_Cover ? "" : "px-4 pt-4 pb-4"
+            // Altijd px-4 pt-4 pb-4. Met een cover komt de padding van de cover
+            // (Viewport) daar bovenop, dus de inhoud staat binnen de cover.
+            Skip_Main_Padding ? "" : "px-4 pt-4 pb-4"
           )}
         >
           {children}

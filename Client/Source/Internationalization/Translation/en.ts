@@ -2,8 +2,6 @@ export const en = {
   // Navigation
   nav: {
     home: "Home",
-    Quran: "Quran",
-    Hadith: "Hadith",
     duas: "Duas",
     feedback: "Feedback",
     help: "Help",

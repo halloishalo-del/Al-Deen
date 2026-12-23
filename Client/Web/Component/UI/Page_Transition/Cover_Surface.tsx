@@ -74,4 +74,50 @@ export const Cover_Surface_Provider: React.FC<{
   );
 };
 
+// Zelfde als Cover_Surface_Provider, maar met een VASTE elementstructuur: de
+// wrapper blijft altijd staan, ook zonder vlak. Zo bouwt React de kinderen niet
+// opnieuw op (geen remount) wanneer een pagina wel of niet bedekt wordt.
+// Zonder vlak erft de context van boven, in plaats van die leeg te maken.
+export const Cover_Surface_Slot: React.FC<{
+  value: Cover_Surface | null | undefined;
+  children?: ReactNode;
+}> = ({ value, children }) => {
+  const Parent = useContext(Cover_Surface_Context);
+  const [, Refresh] = useReducer((Count: number) => Count + 1, 0);
+  const Has_Value = Boolean(value);
+
+  useEffect(() => {
+    if (!Has_Value || typeof MutationObserver === "undefined") return;
+
+    const Observer = new MutationObserver(() => Refresh());
+    Observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    return () => Observer.disconnect();
+  }, [Has_Value]);
+
+  return (
+    <Cover_Surface_Context.Provider value={value ?? Parent}>
+      <div
+        style={
+          value
+            ? {
+                display: "contents",
+                colorScheme: value.Is_Dark ? "dark" : "light",
+                color:
+                  value.Text_Color ??
+                  "var(--foreground, var(--color-foreground))",
+                ...Read_Surface_Tokens(value.Is_Dark ? "Dark" : "Light"),
+              }
+            : { display: "contents" }
+        }
+      >
+        {children}
+      </div>
+    </Cover_Surface_Context.Provider>
+  );
+};
+
 export const Use_Cover_Surface = () => useContext(Cover_Surface_Context);

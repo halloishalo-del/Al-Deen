@@ -56,6 +56,7 @@ interface Overlay_State {
   Target_Position?: Page_Transition_Origin | null;
   Clip_Rect?: Page_Transition_Origin | null;
   Label: string;
+  Icon?: ReactNode;
   Start_Color: string;
   Start_Text_Color: string;
   Start_Extra: Overlay_Extra_Style;
@@ -102,6 +103,10 @@ interface Actions_Type {
     Origin: Page_Transition_Origin,
     Label: string,
     Look: Transition_Look
+  ) => void;
+  Close_Section_Before_Navigation: (
+    Navigate: () => void,
+    Intermediate_Path?: string
   ) => void;
 }
 
@@ -201,6 +206,25 @@ export const Use_Transition_Navigate = () => {
   );
 };
 
+/**
+ * Closes an active Expand From Element section cover before leaving Settings.
+ * Other transition types keep their existing router-driven behavior.
+ */
+export const Use_Transition_Close_Section = () => {
+  const Actions = useContext(Actions_Context);
+
+  return useCallback(
+    (Navigate: () => void, Intermediate_Path?: string) => {
+      if (!Actions) {
+        Navigate();
+        return;
+      }
+      Actions.Close_Section_Before_Navigation(Navigate, Intermediate_Path);
+    },
+    [Actions]
+  );
+};
+
 export const Use_Transition_Preview = () => {
   const Actions = useContext(Actions_Context);
 
@@ -228,6 +252,114 @@ const Get_Sticky_Prefix = (Path: string): string | null => {
       (Prefix) => Normalized === Prefix || Normalized.startsWith(Prefix + "/")
     ) ?? null
   );
+};
+
+// Na een reload is er geen klik en dus geen transitie geweest. Daarom onthouden
+// we in sessionStorage welke pagina bedekt is, zodat de cover er na het laden
+// meteen weer staat (zonder animatie). Alleen voor dit tabblad.
+const Covered_Storage_Key = "Page_Transition_Covered_Path";
+
+const Read_Covered_Path = (): string | null => {
+  try {
+    return window.sessionStorage.getItem(Covered_Storage_Key);
+  } catch {
+    return null;
+  }
+};
+
+const Write_Covered_Path = (Path: string | null) => {
+  try {
+    if (Path === null) window.sessionStorage.removeItem(Covered_Storage_Key);
+    else window.sessionStorage.setItem(Covered_Storage_Key, Path);
+  } catch {
+    // sessionStorage kan geblokkeerd zijn; dan is er gewoon geen herstel.
+  }
+};
+
+const Is_Same_Covered_Page = (Current: string, Stored: string) => {
+  const A = Normalize_Path(Current).toLowerCase();
+  const B = Normalize_Path(Stored).toLowerCase();
+  if (A === B || A.startsWith(B + "/")) return true;
+  const Section = Get_Sticky_Prefix(A);
+  return Section !== null && Section === Get_Sticky_Prefix(B);
+};
+
+// De History-entries van de hoofdcover (pagina -> Settings of -> /More) worden
+// ook onthouden, zodat de cover na een refresh nog met animatie terugklapt naar
+// de knop waar hij uit kwam. DOM-elementen en icons kunnen niet opgeslagen worden;
+// de positie van de knop (Origin) wel. Entries van sidebar-rijen (Origin_Key)
+// worden na een refresh door Settings zelf opnieuw aangemaakt.
+const History_Storage_Key = "Page_Transition_History";
+
+const Persisted_Look_Keys = [
+  "Theme",
+  "Variant",
+  "State",
+  "Color",
+  "Text_Color",
+  "Border_Radius",
+  "Opposite_Theme",
+  "Target_Position",
+  "Clip_Rect",
+] as const;
+
+const Pick_Look = (Look: Transition_Look | undefined): Transition_Look => {
+  const Source = (Look ?? {}) as Record<string, unknown>;
+  const Result: Record<string, unknown> = {};
+  for (const Key of Persisted_Look_Keys) {
+    if (Source[Key] !== undefined) Result[Key] = Source[Key];
+  }
+  return Result as Transition_Look;
+};
+
+const Write_Stored_History = (Entries: Page_Transition_Entry[]) => {
+  try {
+    const Persistable = Entries.filter((Entry) => !Entry.Origin_Key).map(
+      (Entry) => ({
+        From_Path: Entry.From_Path,
+        To_Path: Entry.To_Path,
+        Origin: Entry.Origin,
+        Target_Position: Entry.Target_Position ?? null,
+        Clip_Rect: Entry.Clip_Rect ?? null,
+        Label: Entry.Label,
+        Look: Pick_Look(Entry.Look),
+      })
+    );
+    if (Persistable.length === 0) {
+      window.sessionStorage.removeItem(History_Storage_Key);
+    } else {
+      window.sessionStorage.setItem(
+        History_Storage_Key,
+        JSON.stringify(Persistable)
+      );
+    }
+  } catch {
+    // Niet kunnen opslaan betekent alleen: geen animatie na een refresh.
+  }
+};
+
+const Read_Stored_History = (): Page_Transition_Entry[] => {
+  try {
+    const Raw = window.sessionStorage.getItem(History_Storage_Key);
+    if (!Raw) return [];
+    const Parsed: unknown = JSON.parse(Raw);
+    if (!Array.isArray(Parsed)) return [];
+    return Parsed.filter(
+      (Entry): Entry is Page_Transition_Entry =>
+        Boolean(Entry) &&
+        typeof Entry.From_Path === "string" &&
+        typeof Entry.To_Path === "string" &&
+        Boolean(Entry.Origin) &&
+        typeof Entry.Origin.X === "number"
+    ).map((Entry) => ({
+      ...Entry,
+      Look: Entry.Look ?? {},
+      Origin_Element: null,
+      Origin_Key: null,
+    }));
+  } catch {
+    return [];
+  }
 };
 
 const Flip_Theme = (Theme: Theme_Mode): Theme_Mode =>
@@ -367,28 +499,58 @@ export const Page_Transition_Provider = ({
   children: ReactNode;
 }) => {
   const { pathname } = useLocation();
+  const Router_Navigate = useNavigate();
 
   const UI_State = Use_UI();
   const Latest_UI = useRef(UI_State);
   Latest_UI.current = UI_State;
 
-  const History_Ref = useRef<Page_Transition_Entry[]>([]);
+  // Bij het laden: is deze pagina bedekt hoort te zijn? Eenmalig bepaald.
+  const Initial_Covered_Ref = useRef<boolean | null>(null);
+  if (Initial_Covered_Ref.current === null) {
+    const Stored = typeof window === "undefined" ? null : Read_Covered_Path();
+    Initial_Covered_Ref.current = Boolean(
+      UI_State.Page_Transition_Enabled &&
+        Page_Transition_Types[UI_State.Page_Transition_Type]?.Persists_Cover &&
+        Stored &&
+        Is_Same_Covered_Page(pathname, Stored)
+    );
+  }
+
+  const Initial_History_Ref = useRef<Page_Transition_Entry[] | null>(null);
+  if (Initial_History_Ref.current === null) {
+    Initial_History_Ref.current =
+      Initial_Covered_Ref.current && typeof window !== "undefined"
+        ? Read_Stored_History()
+        : [];
+  }
+
+  const History_Ref = useRef<Page_Transition_Entry[]>(
+    Initial_History_Ref.current
+  );
   const Last_Pathname = useRef(Normalize_Path(pathname));
   const Pending_Navigation = useRef<(() => void) | null>(null);
   const Pending_Path = useRef<string | null>(null);
+  const Pending_Section_Navigation = useRef<(() => void) | null>(null);
   const Queued_Transition_Ref = useRef<Queued_Transition_Item | null>(null);
   const Waiting_Route = useRef(false);
   const Is_Transitioning_Ref = useRef(false);
   const Is_Preview_Ref = useRef(false);
-  const Covered_Ref = useRef(false);
+  const Covered_Ref = useRef(Initial_Covered_Ref.current);
   const Hidden_Element_Ref = useRef<HTMLElement | null>(null);
   const Overlay_Id = useRef(0);
   const Last_Settled_Ref = useRef<Overlay_State | null>(null);
   const Current_Overlay_Ref = useRef<Overlay_State | null>(null);
 
   const [Overlay, Set_Overlay_State] = useState<Overlay_State | null>(null);
+  // De main cover (page -> /Settings) blijft als vaste onderlaag staan zolang
+  // er een categorie-cover boven ligt. Zo klapt de main cover nooit uit of in
+  // tijdens het openen van de eerste categorie.
+  const [Main_Underlay, Set_Main_Underlay] = useState<Overlay_State | null>(
+    null
+  );
   const [Is_Transitioning, Set_Is_Transitioning] = useState(false);
-  const [Is_Covered, Set_Is_Covered] = useState(false);
+  const [Is_Covered, Set_Is_Covered] = useState(Boolean(Initial_Covered_Ref.current));
 
   const Set_Overlay = useCallback(
     (
@@ -506,7 +668,34 @@ export const Page_Transition_Provider = ({
   const Set_Covered = useCallback((Value: boolean) => {
     Covered_Ref.current = Value;
     Set_Is_Covered(Value);
+    // Onthoud de bedekte pagina (of wis hem) voor een eventuele reload.
+    Write_Covered_Path(Value ? Last_Pathname.current : null);
+    if (!Value) Write_Stored_History([]);
   }, []);
+
+  // Vangnet: als de UI-instellingen pas na de eerste render beschikbaar zijn
+  // (Page Transition stond dan nog uit), herstel de cover alsnog eenmalig.
+  const Did_Restore_Cover = useRef(false);
+  useEffect(() => {
+    if (Did_Restore_Cover.current) return;
+    if (!UI_State.Page_Transition_Enabled) return;
+    Did_Restore_Cover.current = true;
+
+    const Persists =
+      Page_Transition_Types[UI_State.Page_Transition_Type]?.Persists_Cover;
+    if (!Persists || Covered_Ref.current) return;
+    if (Is_Transitioning_Ref.current || History_Ref.current.length > 0) return;
+
+    const Stored = Read_Covered_Path();
+    if (Stored && Is_Same_Covered_Page(Last_Pathname.current, Stored)) {
+      History_Ref.current = Read_Stored_History();
+      Set_Covered(true);
+    }
+  }, [
+    UI_State.Page_Transition_Enabled,
+    UI_State.Page_Transition_Type,
+    Set_Covered,
+  ]);
 
   const Is_Destination_Path = useCallback(
     (Path: string) =>
@@ -534,11 +723,9 @@ export const Page_Transition_Provider = ({
       const Type_Module =
         Page_Transition_Types[Latest_UI.current.Page_Transition_Type];
       const Is_Sticky_Target = Get_Sticky_Prefix(Target) !== null;
-      const Has_Section_Target =
-        Type_Module.Persists_Cover &&
-        Is_Sticky_Target &&
-        (Boolean(Look_Request?.Target_Position) ||
-          Boolean(Look_Request?.Opposite_Theme));
+      // Settings is a persistent section for every Expand transition, including
+      // mobile routes that do not supply a desktop Target_Position.
+      const Has_Section_Target = Type_Module.Persists_Cover && Is_Sticky_Target;
 
       History_Ref.current.push({
         From_Path: Last_Pathname.current,
@@ -553,6 +740,7 @@ export const Page_Transition_Provider = ({
         Label,
         Look: Look_Request,
       });
+      Write_Stored_History(History_Ref.current);
 
       Is_Preview_Ref.current = false;
       Set_Transitioning(true);
@@ -570,6 +758,7 @@ export const Page_Transition_Provider = ({
         Target_Position: Look_Request?.Target_Position ?? null,
         Clip_Rect: Look_Request?.Clip_Rect ?? null,
         Label,
+        Icon: Look_Request?.Icon,
         Start_Color: Look.Color,
         Start_Text_Color: Look.Text_Color,
         Start_Extra: Look.Extra,
@@ -624,6 +813,83 @@ export const Page_Transition_Provider = ({
       Queued_Transition_Ref.current = Queued;
     },
     [Hide_Origin, Set_Overlay, Set_Transitioning]
+  );
+
+  const Close_Section_Before_Navigation = useCallback(
+    (Navigate: () => void, Intermediate_Path?: string) => {
+      // Er loopt al een sluiting (fase 1: de categorie-cover klapt terug). Extra
+      // kliks negeren, anders wordt er direct weg genavigeerd terwijl die cover
+      // nog bezig is.
+      if (Pending_Section_Navigation.current !== null) return;
+
+      const Type_Module =
+        Page_Transition_Types[Latest_UI.current.Page_Transition_Type];
+      const Active = Current_Overlay_Ref.current;
+      const Current_Path = Normalize_Path(Last_Pathname.current);
+      const Is_Settings_Section =
+        Get_Sticky_Prefix(Current_Path) === "/settings";
+      const Is_Settings_Root = Current_Path === "/settings";
+
+      // Move (and any type without a persistent cover) keeps its original
+      // router-driven exit. On the Settings root there is no inner category
+      // cover to close, so the existing main-page reverse transition is enough.
+      if (
+        !Latest_UI.current.Page_Transition_Enabled ||
+        !Type_Module.Persists_Cover ||
+        !Is_Settings_Section ||
+        Is_Settings_Root ||
+        !Active?.Persist_In_Section ||
+        !Active.Settled ||
+        Is_Transitioning_Ref.current
+      ) {
+        Navigate();
+        return;
+      }
+
+      // Safety net: when the most recent transition entry is the main cover
+      // itself (page -> /Settings), there is no category/leaf cover to close
+      // first. Let the normal reverse transition handle the exit instead of
+      // treating the main cover as the inner (phase 1) cover.
+      const Last_Entry =
+        History_Ref.current[History_Ref.current.length - 1];
+      if (
+        Last_Entry &&
+        Normalize_Path(Last_Entry.To_Path).toLowerCase() === "/settings"
+      ) {
+        Navigate();
+        return;
+      }
+
+      // Stage the exit. The active category/subcategory cover must finish its
+      // close animation before the Settings route changes or the main-page
+      // history entry is allowed to reverse.
+      Pending_Section_Navigation.current = Navigate;
+      Pending_Navigation.current = null;
+      Pending_Path.current = null;
+      Waiting_Route.current = false;
+      Queued_Transition_Ref.current = null;
+      Last_Settled_Ref.current = null;
+      Is_Preview_Ref.current = false;
+
+      const Target_Path = Intermediate_Path
+        ? Normalize_Path(Intermediate_Path)
+        : Current_Path;
+      const Should_Return_To_Settings_Root =
+        Target_Path !== Current_Path &&
+        Get_Sticky_Prefix(Target_Path) === "/settings";
+
+      Set_Transitioning(true);
+      Set_Overlay({ ...Active, Mode: "close", Settled: false });
+
+      // Update the route behind the cover, not before the close begins. This
+      // matters on mobile: choosing a group is local state, so the actual route
+      // that opened Account/Profile may still be /Settings/Language. Requiring
+      // an exact History_Ref match here would skip this first closing phase.
+      if (Should_Return_To_Settings_Root) {
+        Router_Navigate(Target_Path, { replace: true });
+      }
+    },
+    [Router_Navigate, Set_Overlay, Set_Transitioning]
   );
 
   const Finish_Open = useCallback(async () => {
@@ -752,11 +1018,7 @@ export const Page_Transition_Provider = ({
       const Type_Module =
         Page_Transition_Types[Latest_UI.current.Page_Transition_Type];
       const Is_Sticky_Target = Get_Sticky_Prefix(Target) !== null;
-      const Has_Section_Target =
-        Type_Module.Persists_Cover &&
-        Is_Sticky_Target &&
-        (Boolean(Look_Request?.Target_Position) ||
-          Boolean(Look_Request?.Opposite_Theme));
+      const Has_Section_Target = Type_Module.Persists_Cover && Is_Sticky_Target;
 
       const Active_Overlay = Current_Overlay_Ref.current;
       const Queued_Item: Queued_Transition_Item = {
@@ -771,6 +1033,24 @@ export const Page_Transition_Provider = ({
         On_Previous_Close_Done,
       };
 
+      const Is_Leaving_Settings =
+        Get_Sticky_Prefix(Last_Pathname.current) === "/settings" &&
+        Get_Sticky_Prefix(Target) !== "/settings";
+
+      if (
+        Is_Leaving_Settings &&
+        Type_Module.Persists_Cover &&
+        Active_Overlay?.Persist_In_Section &&
+        Active_Overlay.Settled &&
+        !Is_Transitioning_Ref.current
+      ) {
+        // Collapse the active Settings cover first. Only after it has fully
+        // closed do we navigate away; starting another element animation here
+        // would duplicate the exit transition.
+        Close_Section_Before_Navigation(Navigate);
+        return;
+      }
+
       if (
         Has_Section_Target &&
         Active_Overlay &&
@@ -778,6 +1058,35 @@ export const Page_Transition_Provider = ({
         Active_Overlay.Settled &&
         !Is_Transitioning_Ref.current
       ) {
+        // Desktop: de actieve overlay is de main cover zelf (laatste entry is
+        // page -> /Settings). Die mag niet terugklappen. Hij blijft als
+        // onderlaag staan en de categorie-cover opent direct erboven.
+        const Last_Entry =
+          History_Ref.current[History_Ref.current.length - 1];
+        const Active_Is_Main_Cover =
+          Boolean(Last_Entry) &&
+          Normalize_Path(Last_Entry.To_Path).toLowerCase() === "/settings";
+
+        if (
+          Active_Is_Main_Cover &&
+          Target.toLowerCase() !== "/settings" &&
+          Look_Request?.Target_Position
+        ) {
+          Set_Main_Underlay({ ...Active_Overlay, Mode: "hold", Settled: true });
+          Last_Settled_Ref.current = null;
+          Is_Preview_Ref.current = false;
+          Start_Transition_Now(
+            Path,
+            Origin,
+            Label,
+            Navigate,
+            Look_Request,
+            Origin_Element,
+            Sidebar_Scroll_Container
+          );
+          return;
+        }
+
         if (
           Normalize_Path(Last_Pathname.current) === Target &&
           Math.abs(Active_Overlay.Origin.X - Origin.X) < 2 &&
@@ -809,7 +1118,7 @@ export const Page_Transition_Provider = ({
         Sidebar_Scroll_Container
       );
     },
-    [Begin_Queued_Close, Start_Transition_Now]
+    [Begin_Queued_Close, Close_Section_Before_Navigation, Start_Transition_Now]
   );
 
   const Preview_Transition = useCallback(
@@ -837,6 +1146,7 @@ export const Page_Transition_Provider = ({
         Target_Position: Look_Request?.Target_Position ?? null,
         Clip_Rect: Look_Request?.Clip_Rect ?? null,
         Label,
+        Icon: Look_Request?.Icon,
         Start_Color: Look.Color,
         Start_Text_Color: Look.Text_Color,
         Start_Extra: Look.Extra,
@@ -903,6 +1213,37 @@ export const Page_Transition_Provider = ({
       return;
     }
 
+    const Deferred_Section_Navigation = Pending_Section_Navigation.current;
+    if (Deferred_Section_Navigation && !Is_Preview_Ref.current) {
+      Pending_Section_Navigation.current = null;
+      Queued_Transition_Ref.current = null;
+      Pending_Navigation.current = null;
+      Pending_Path.current = null;
+      Waiting_Route.current = false;
+      Last_Settled_Ref.current = null;
+
+      // Phase 1 (the active category/subcategory cover) has now completely
+      // returned to its sidebar trigger. Remove only that transient overlay.
+      // Keep the original page -> Settings history entry and the persistent
+      // Settings cover alive: after navigation unmounts the sidebar, the
+      // provider's location effect uses that entry to run Phase 2, the main
+      // page transition back to the page that opened Settings.
+      Show_Origin();
+      Set_Overlay(null);
+      Set_Transitioning(false);
+
+      // The nested Settings route is changed behind the active closing cover.
+      // Let that route commit before navigating outside Settings. The location
+      // effect can then match the original page -> Settings history entry and
+      // animate phase 2 only after phase 1 is complete.
+      await Frames(2);
+
+      // Keep History_Ref and the covered state: the next route change consumes
+      // the original Settings history entry and animates the main page cover.
+      Deferred_Section_Navigation();
+      return;
+    }
+
     const Restored =
       Is_Preview_Ref.current && Get_Sticky_Prefix(Last_Pathname.current)
         ? Last_Settled_Ref.current
@@ -957,9 +1298,12 @@ export const Page_Transition_Provider = ({
     for (let Index = History.length - 1; Index >= 0; Index--) {
       const Entry = History[Index];
 
+      const Entry_Section = Get_Sticky_Prefix(Entry.To_Path);
       const Came_From_Destination =
         Previous === Entry.To_Path ||
-        Previous.startsWith(Entry.To_Path + "/");
+        Previous.startsWith(Entry.To_Path + "/") ||
+        (Entry_Section !== null &&
+          Get_Sticky_Prefix(Previous) === Entry_Section);
 
       if (Entry.From_Path === Current && Came_From_Destination) {
         Found_Index = Index;
@@ -972,12 +1316,18 @@ export const Page_Transition_Provider = ({
         Show_Origin();
         Set_Covered(false);
         Set_Overlay(null);
+        Set_Main_Underlay(null);
       }
       return;
     }
 
     const Entry = History[Found_Index];
     History_Ref.current = History.slice(0, Found_Index);
+    Write_Stored_History(History_Ref.current);
+
+    // De main cover wordt hieronder opnieuw opgebouwd en teruggeklapt. De
+    // vaste onderlaag moet dan weg zijn, anders bestaat de cover dubbel.
+    Set_Main_Underlay(null);
 
     const Look = Get_Button_Look({ ...Entry.Look, State: "Default" });
     const Still_Covered =
@@ -1011,6 +1361,7 @@ export const Page_Transition_Provider = ({
       Target_Position: Entry.Target_Position ?? null,
       Clip_Rect: Entry.Clip_Rect ?? null,
       Label: Entry.Label,
+      Icon: Entry.Look?.Icon,
       Start_Color: Look.Color,
       Start_Text_Color: Look.Text_Color,
       Start_Extra: Look.Extra,
@@ -1096,11 +1447,16 @@ export const Page_Transition_Provider = ({
     Overlay && !Overlay.Settled && Is_Preview_Ref.current
       ? Last_Settled_Ref.current
       : null;
-  const Layers = [Underlay, Overlay].filter(
+  // De main onderlaag blijft alleen bestaan zolang er een bovenliggende
+  // categorie-cover is (of er net een sluit). Zonder Overlay en zonder lopende
+  // sluiting van een sectie is er niets om hem onder te houden.
+  const Layers = [Main_Underlay, Underlay, Overlay].filter(
     (Layer): Layer is Overlay_State => Layer !== null
   );
 
-  const Panel_Layer = Overlay?.Settled ? Overlay : Underlay;
+  const Panel_Layer = Overlay?.Settled
+    ? Overlay
+    : Underlay ?? Main_Underlay;
   const Panel_Configuration = Panel_Layer
     ? Get_Configuration(Get_Layer_Theme(Panel_Layer))
     : null;
@@ -1112,8 +1468,16 @@ export const Page_Transition_Provider = ({
     : null;
 
   const Actions_Value = useMemo(
-    () => ({ Navigate_With_Transition, Preview_Transition }),
-    [Navigate_With_Transition, Preview_Transition]
+    () => ({
+      Navigate_With_Transition,
+      Preview_Transition,
+      Close_Section_Before_Navigation,
+    }),
+    [
+      Navigate_With_Transition,
+      Preview_Transition,
+      Close_Section_Before_Navigation,
+    ]
   );
 
   const State_Value = useMemo(
@@ -1157,6 +1521,7 @@ export const Page_Transition_Provider = ({
             Clip_Rect={Layer.Clip_Rect}
             Settled={Layer.Settled}
             Label={Layer.Label}
+            Icon={Layer.Icon}
             Start_Color={Layer.Start_Color}
             Start_Text_Color={Layer.Start_Text_Color}
             Start_Extra={Layer.Start_Extra}

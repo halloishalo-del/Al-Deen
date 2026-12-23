@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Use_Page_Transition } from "@Web/Component/UI/Page_Transition/Provider";
 import { Page_Transition_Types } from "@Web/Component/UI/Page_Transition/Type/Index";
 import { Use_UI } from "@Web/Context/UI";
-import { Cover_Surface_Provider } from "@Web/Component/UI/Page_Transition/Cover_Surface";
+import { Cover_Surface_Slot } from "@Web/Component/UI/Page_Transition/Cover_Surface";
 
 // Tekent de blijvende laag onder de paginainhoud, via het gekozen type.
 // Op een covered pagina krijgt de wrapper de class `dark` of `light` en
@@ -107,13 +107,11 @@ export const Page_Transition_Viewport = ({
     </div>
   );
 
-  // Belangrijk: bij null géén provider mounten. Anders zou deze viewport een
-  // bovenliggende Container/Cover_Surface-context leegmaken.
-  return Is_Covered && Surface ? (
-    <Cover_Surface_Provider value={Surface}>{Viewport}</Cover_Surface_Provider>
-  ) : (
-    Viewport
-  );
+  // Vaste structuur: de wrapper blijft altijd staan, ook zonder cover. Anders
+  // zou de hele pagina opnieuw mounten zodra de cover verschijnt of verdwijnt
+  // (en zou bijvoorbeeld de eerste Settings-transitie opnieuw starten). Zonder
+  // vlak erft de context van boven, dus een bovenliggende Container blijft heel.
+  return <Cover_Surface_Slot value={Surface}>{Viewport}</Cover_Surface_Slot>;
 };
 
 export default Page_Transition_Viewport;

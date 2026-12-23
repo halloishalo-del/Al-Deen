@@ -35,6 +35,8 @@ import { Accordion_Appearance } from "./Category/Appearance/Element/Accordion";
 import { Segmented_Control_Appearance } from "./Category/Appearance/Element/Segmented_Control";
 import { Theme_Section } from "./Category/Appearance/General";
 import { Page_Transition_Section } from "./Category/Appearance/Page_Transition";
+import { Use_Transition_Close_Section } from "@Web/Component/UI/Page_Transition/Provider";
+import { Navigation_Section } from "./Category/Appearance/Page/Root";
 import { Arabic } from "./Category/Quran/Arabic";
 import { Audio } from "./Category/Quran/Audio";
 import { Hifz } from "./Category/Quran/Hifz";
@@ -91,7 +93,7 @@ const VALID_AID_SUBCATEGORIES: Aid_Subcategory[] = ["Dua", "PrayerTimes"];
 const VALID_APPEARANCE_SUBCATEGORIES: Appearance_Subcategory[] = [
   "Element",
   "General",
-  "Page_Transition",
+  "Page",
 ];
 
 const VALID_APPEARANCE_ELEMENTS: Appearance_Element[] = [
@@ -100,6 +102,8 @@ const VALID_APPEARANCE_ELEMENTS: Appearance_Element[] = [
   "Container",
   "Accordion",
 ];
+
+const VALID_APPEARANCE_PAGES = ["Navigation", "Page_Transition"] as const;
 
 const VALID_QURAN_SUBCATEGORIES: Quran_Subcategory[] = [
   "Arabic",
@@ -124,7 +128,7 @@ const Noop = () => {};
 
 export function Settings_Page() {
   const { category, subcategory, element } = useParams();
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
 
   // Alleen voor compatibiliteit met oude links zoals:
   // /Settings/Appearance/Element?element=Button
@@ -132,6 +136,7 @@ export function Settings_Page() {
   const Legacy_Element = new URLSearchParams(search).get("element");
   const Requested_Element = element ?? Legacy_Element;
   const navigate = useNavigate();
+  const Close_Transition_Section = Use_Transition_Close_Section();
   const Is_Mobile = Use_Is_Mobile();
   const { Is_RTL } = Use_Translation();
   const { User, Sign_Out } = Use_Auth();
@@ -217,9 +222,9 @@ export function Settings_Page() {
       // zelfstandige URL omdat ze zelf geen instellingenpagina bevatten.
       if (!category) return;
 
-      // Categorieën zonder subcategorie blijven op hun eigen URL.
-      // De Sidebar gebruikt deze route om de categorie één keer uit te klappen;
-      // terugsturen naar /Settings veroorzaakte een tweede initialisatie/animatie.
+      // Category and group navigation is allowed to preserve the current route.
+      // Automatically redirecting here would discard the route history needed
+      // for the two-stage Expand From Element close sequence.
 
       if (Active_Category === "Account") {
         if (
@@ -238,6 +243,16 @@ export function Settings_Page() {
           navigate("/Settings", { replace: true });
         }
       } else if (Active_Category === "Appearance") {
+        if (subcategory === "Page") {
+          if (!element || !VALID_APPEARANCE_PAGES.includes(element as typeof VALID_APPEARANCE_PAGES[number])) {
+            navigate("/Settings", { replace: true });
+            return;
+          }
+        } else if (element && subcategory !== "Element") {
+          navigate(subcategory ? `/Settings/Appearance/${subcategory}` : "/Settings/Appearance", { replace: true });
+          return;
+        }
+
         // Oude korte route:
         // /Settings/Appearance/Button
         // wordt /Settings/Appearance/Element/Button.
@@ -279,7 +294,9 @@ export function Settings_Page() {
           return;
         }
 
-        if (subcategory === "Element") {
+        if (subcategory === "Page") {
+          // Page child is a real settings page: /Settings/Appearance/Page/Navigation.
+        } else if (subcategory === "Element") {
           if (
             !element ||
             !VALID_APPEARANCE_ELEMENTS.includes(
@@ -401,22 +418,55 @@ export function Settings_Page() {
     }
   };
 
-  const Handle_Element_Change = (next_element: string | null) => {
-    if (
-      next_element &&
-      VALID_APPEARANCE_ELEMENTS.includes(next_element as Appearance_Element)
-    ) {
-      navigate(
-        `/Settings/Appearance/Element/${encodeURIComponent(next_element)}`
-      );
-      return;
+  // De bovenliggende groep komt uit de aangeklikte rij, niet uit de pagina waar
+  // je nu op zit. Zo geeft elke kind-rij altijd het juiste volledige pad.
+  const Handle_Child_Change = (
+    next_category: Settings_Category,
+    next_sub: string,
+    next_child: string
+  ) => {
+    if (next_category === "Appearance") {
+      if (
+        next_sub === "Page" &&
+        VALID_APPEARANCE_PAGES.includes(
+          next_child as typeof VALID_APPEARANCE_PAGES[number]
+        )
+      ) {
+        navigate(`/Settings/Appearance/Page/${encodeURIComponent(next_child)}`);
+        return;
+      }
+
+      if (
+        next_sub === "Element" &&
+        VALID_APPEARANCE_ELEMENTS.includes(next_child as Appearance_Element)
+      ) {
+        navigate(
+          `/Settings/Appearance/Element/${encodeURIComponent(next_child)}`
+        );
+        return;
+      }
     }
 
-    navigate("/Settings/Appearance/Element");
+    navigate(`/Settings/${next_category}`);
   };
 
   const Handle_Close = () => {
-    navigate(Settings_Origin.Get() ?? "/");
+    // Expand From Element closes the active Settings detail before leaving the
+    // section. A direct category route (e.g. /Settings/Language) stays on that
+    // exact route during phase 1. A nested page (e.g. /Settings/Account/Profile)
+    // returns to the Settings root behind the cover, then phase 2 leaves Settings.
+    // Move and other transition types keep their existing direct navigation.
+    const Has_Nested_Settings_Page = Boolean(category && subcategory);
+    const Intermediate_Path = Has_Nested_Settings_Page
+      ? "/Settings/"
+      : category
+        ? pathname
+        : undefined;
+
+    Close_Transition_Section(
+      () => navigate(Settings_Origin.Get() ?? "/"),
+      Intermediate_Path
+    );
   };
 
   const Handle_Reset_Settings = () => {
@@ -571,8 +621,9 @@ export function Settings_Page() {
     if (Active_Subcategory === "General") {
       return <Theme_Section />;
     }
-    if (Active_Subcategory === "Page_Transition") {
-      return <Page_Transition_Section />;
+    if (Active_Subcategory === "Page") {
+      if (element === "Navigation") return <Navigation_Section />;
+      if (element === "Page_Transition") return <Page_Transition_Section />;
     }
     return null;
   };
@@ -637,10 +688,10 @@ export function Settings_Page() {
     <Desktop
       Active_Category={Active_Category}
       Active_Subcategory={Active_Subcategory}
-      Active_Child={Active_Element}
+      Active_Child={Active_Element ?? (Active_Subcategory === "Page" && element && VALID_APPEARANCE_PAGES.includes(element as typeof VALID_APPEARANCE_PAGES[number]) ? element : null)}
       On_Category_Change={Handle_Category_Change}
       On_Subcategory_Change={Handle_Subcategory_Change}
-      On_Child_Change={Handle_Element_Change}
+      On_Child_Change={Handle_Child_Change}
     >
       {Content}
     </Desktop>

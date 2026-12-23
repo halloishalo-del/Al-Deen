@@ -7,6 +7,13 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Use_UI } from "@Web/Context/UI";
+import {
+  Header_Transition_Easing,
+  Header_Transition_Ms,
+  Header_Visibility,
+  Use_Header_Visibility,
+} from "../Header_Offset";
+import type { Expand_From_Element_Configuration } from "./Expand_From_Element_Defaults";
 import type {
   Cover_Layer_Properties,
   Page_Transition_Origin,
@@ -17,71 +24,8 @@ import type {
 /* Configuratie                                               */
 /* ---------------------------------------------------------- */
 
-export interface Expand_From_Element_Configuration {
-  // Timing
-  Duration: number; // ms
-  Easing: string; // CSS easing
-
-  // Eindgebied (fullscreen), de ruimte rond de laag
-  Padding_Top: number; // onder de header
-  Padding_Bottom: number;
-  Padding_Horizontal: number;
-
-  // Laag
-  BG_Color: string; // #rrggbb
-  Opacity: number; // 0.1 - 1
-  Text_Color: string; // "" = automatisch contrast met BG_Color
-  Border_Radius: number;
-
-  // Rand
-  Has_Border: boolean;
-  Border_Width: number;
-  Border_Color: string;
-
-  // Effecten
-  Shadow: string; // CSS box-shadow, "" = geen
-  Blur: number; // px backdrop-blur, 0 = uit
-}
-
-const Default_Easing = "cubic-bezier(0.65, 0, 0.35, 1)";
-
-const Default_Light: Expand_From_Element_Configuration = {
-  Duration: 1500,
-  Easing: Default_Easing,
-  Padding_Top: 8,
-  Padding_Bottom: 16,
-  Padding_Horizontal: 16,
-  BG_Color: "#000000",
-  Opacity: 1,
-  Text_Color: "",
-  Border_Radius: 26,
-  Has_Border: false,
-  Border_Width: 2,
-  Border_Color: "#ffffff",
-  Shadow: "",
-  Blur: 0,
-};
-const Default_Dark: Expand_From_Element_Configuration = {
-  Duration: 1500,
-  Easing: Default_Easing,
-  Padding_Top: 8,
-  Padding_Bottom: 16,
-  Padding_Horizontal: 16,
-  BG_Color: "#ffffff",
-  Opacity: 1,
-  Text_Color: "",
-  Border_Radius: 26,
-  Has_Border: false,
-  Border_Width: 2,
-  Border_Color: "#000000",
-  Shadow: "",
-  Blur: 0,
-};
-
-export const Default_Expand_From_Element_Configuration = {
-  Light: Default_Light,
-  Dark: Default_Dark,
-};
+export type { Expand_From_Element_Configuration } from "./Expand_From_Element_Defaults";
+export { Default_Expand_From_Element_Configuration } from "./Expand_From_Element_Defaults";
 
 /* ---------------------------------------------------------- */
 /* Helpers                                                    */
@@ -145,7 +89,12 @@ const Get_Header_Height = () => {
 export const Get_End_Rect = (
   Configuration: Expand_From_Element_Configuration
 ) => {
-  const Top = Get_Header_Height() + Configuration.Padding_Top;
+  // Is de header weggeschoven (scroll naar beneden), dan begint de cover
+  // bovenaan en is hij dus hoger. Alle covers lezen dezelfde bron.
+  const Header_Space = Header_Visibility.Get().Is_Hidden
+    ? 0
+    : Get_Header_Height();
+  const Top = Header_Space + Configuration.Padding_Top;
 
   return {
     X: Configuration.Padding_Horizontal,
@@ -289,6 +238,26 @@ export const Expand_Overlay = ({
   const Spacing =
     useSyncExternalStore(Subscribe_Live, Get_Live, Get_Live) ?? Configuration;
   const { Padding_Top, Padding_Bottom, Padding_Horizontal } = Spacing;
+  const {
+    Duration,
+    Easing,
+    BG_Color,
+    Opacity,
+    Text_Color,
+    Border_Radius,
+    Has_Border,
+    Border_Width,
+    Border_Color,
+    Shadow,
+    Blur,
+  } = Configuration;
+  const Safe_Duration = Number.isFinite(Duration) ? Math.max(1, Duration) : 1500;
+  const Duration_Ref = useRef(Safe_Duration);
+  Duration_Ref.current = Safe_Duration;
+
+  // Keep the running WAAPI instances so a duration edit can update their timing
+  // without cancelling/restarting the transition from its first frame.
+  const Animations_Ref = useRef<{ Box: Animation; Text: Animation } | null>(null);
 
   // Callbacks via ref, zodat de effect niet opnieuw start als ze wisselen.
   const Latest = useRef({ On_Open_Done, On_Close_Done });
@@ -330,16 +299,26 @@ export const Expand_Overlay = ({
     // Eind: Target_Position indien opgegeven, anders de ingestelde laag.
     const End = Get_End_Style(
       {
-        ...Configuration,
+        Duration: Duration_Ref.current,
+        Easing,
         Padding_Top,
         Padding_Bottom,
         Padding_Horizontal,
+        BG_Color,
+        Opacity,
+        Text_Color,
+        Border_Radius,
+        Has_Border,
+        Border_Width,
+        Border_Color,
+        Shadow,
+        Blur,
       },
       Target_Position
     );
 
     const Label_Start = Start_Text_Color;
-    const Label_End = Resolve_Text_Color(Configuration);
+    const Label_End = Text_Color || Get_Contrast_Color(BG_Color);
 
     // Beginstand direct zetten (nog voor de eerste paint).
     Object.assign(Box.style, Mode === "open" ? Start : End);
@@ -349,15 +328,14 @@ export const Expand_Overlay = ({
     if (Mode === "hold") return;
 
     const Options: KeyframeAnimationOptions = {
-      duration: Configuration.Duration,
-      easing: Configuration.Easing,
+      duration: Duration_Ref.current,
+      easing: Easing,
       fill: "forwards",
       // Terug = dezelfde animatie omgekeerd.
       direction: Mode === "close" ? "reverse" : "normal",
     };
 
     const Box_Animation = Box.animate([Start, End], Options);
-
     const Text_Animation = Text.animate(
       [
         { offset: 0, opacity: 1, color: Label_Start },
@@ -366,6 +344,11 @@ export const Expand_Overlay = ({
       ],
       Options
     );
+
+    Animations_Ref.current = {
+      Box: Box_Animation,
+      Text: Text_Animation,
+    };
 
     Box_Animation.onfinish = () => {
       if (Mode === "open") Latest.current.On_Open_Done();
@@ -376,6 +359,9 @@ export const Expand_Overlay = ({
       Box_Animation.onfinish = null;
       Box_Animation.cancel();
       Text_Animation.cancel();
+      if (Animations_Ref.current?.Box === Box_Animation) {
+        Animations_Ref.current = null;
+      }
     };
   }, [
     Mode,
@@ -384,12 +370,56 @@ export const Expand_Overlay = ({
     Start_Color,
     Start_Text_Color,
     Start_Extra,
-    Configuration,
+    Easing,
+    BG_Color,
+    Opacity,
+    Text_Color,
+    Border_Radius,
+    Has_Border,
+    Border_Width,
+    Border_Color,
+    Shadow,
+    Blur,
     Padding_Top,
     Padding_Bottom,
     Padding_Horizontal,
     Page_Transition_Enabled,
   ]);
+
+  // WAAPI snapshots duration when an animation starts. updateTiming changes
+  // the live effect in-place and preserves its current progress.
+  useLayoutEffect(() => {
+    const Active = Animations_Ref.current;
+    if (!Active) return;
+    Active.Box.effect?.updateTiming({ duration: Safe_Duration });
+    Active.Text.effect?.updateTiming({ duration: Safe_Duration });
+  }, [Safe_Duration]);
+
+  // Een geopende laag (hold) volgt de header, net als Expand_Cover_Layer en de
+  // maskers van Cover_Clip: schuift de header weg, dan groeit de laag omhoog.
+  // Dit geldt voor elke laag die blijft staan, dus ook voor de categorie- en
+  // subcategorie-cover van Settings. Tijdens open en close beheert WAAPI de
+  // stand, daar blijven we vanaf.
+  const Header_State = Use_Header_Visibility();
+
+  useLayoutEffect(() => {
+    const Box = Box_Ref.current;
+    if (!Box || Mode !== "hold") return;
+
+    const Rect = Target_Position
+      ? Get_Target_Rect(Spacing, Target_Position)
+      : Get_End_Rect(Spacing);
+
+    Box.style.transition = Header_State.Is_Animating
+      ? `top ${Header_Transition_Ms}ms ${Header_Transition_Easing}, height ${Header_Transition_Ms}ms ${Header_Transition_Easing}`
+      : "none";
+    Box.style.top = `${Rect.Y}px`;
+    Box.style.height = `${Rect.Height}px`;
+
+    return () => {
+      Box.style.transition = "none";
+    };
+  }, [Header_State, Mode, Target_Position, Spacing]);
 
   if (!Page_Transition_Enabled) return null;
 
@@ -463,6 +493,9 @@ export const Expand_Cover_Layer = ({
     return () => Set_Live_Configuration(null);
   }, [Configuration]);
 
+  // Volgt de header: schuift hij weg, dan groeit de cover omhoog; komt hij
+  // terug, dan klapt de cover weer in. Zelfde duur en easing als de header.
+  const Header_State = Use_Header_Visibility();
   const Style = Get_End_Style(Configuration);
 
   return (
@@ -476,6 +509,9 @@ export const Expand_Cover_Layer = ({
         zIndex: 0,
         WebkitBackdropFilter: Style.backdropFilter,
         ...Style,
+        transition: Header_State.Is_Animating
+          ? `top ${Header_Transition_Ms}ms ${Header_Transition_Easing}, height ${Header_Transition_Ms}ms ${Header_Transition_Easing}`
+          : "none",
       }}
     />
   );

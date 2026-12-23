@@ -17,7 +17,7 @@ export type Account_Subcategory =
 
 export type Aid_Subcategory = "Dua" | "PrayerTimes";
 
-export type Appearance_Subcategory = "Element" | "General" | "Page_Transition";
+export type Appearance_Subcategory = "Element" | "General" | "Page";
 
 export type Appearance_Element =
   | "Button"
