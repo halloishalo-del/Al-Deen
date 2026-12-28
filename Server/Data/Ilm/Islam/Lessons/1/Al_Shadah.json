@@ -1,0 +1,88 @@
+[
+    ["Objective", "De Shahadah", [
+        "De betekenis van de Shahadah begrijpen",
+        "De twee getuigenissen in het Arabisch herkennen",
+        "Uitleggen wat La ilaha illa Allah betekent",
+        "Begrijpen wat het betekent dat Mohammed ﷺ de Boodschapper van Allah is",
+        "Weten waarom de Shahadah de eerste zuil van de islam is"
+    ]],
+
+    ["Explanation", "<h3>Wat is de Shahadah?</h3><p>De <b>Shahadah</b> (الشَّهَادَةُ) is de geloofsgetuigenis en vormt de eerste zuil van de islam. Een moslim getuigt dat niemand het recht heeft aanbeden te worden behalve Allah, en dat Mohammed ﷺ de Boodschapper van Allah is.</p><p>De Shahadah bestaat uit twee delen. Beide delen horen bij elkaar: het eerste bevestigt dat de aanbidding uitsluitend aan Allah toekomt; het tweede bevestigt dat Mohammed ﷺ Allah's Boodschapper is en gevolgd wordt in zijn leiding.</p>"],
+
+    ["Explanation", "<h3>De eerste getuigenis</h3><p><b>لَا إِلَٰهَ إِلَّا اللَّهُ</b></p><p><i>Lā ilāha illā Allāh</i></p><p>Dit betekent: <b>Er is niets of niemand die het recht heeft aanbeden te worden behalve Allah.</b></p><p>Het gaat dus niet alleen om geloven dat Allah bestaat. Het betekent dat alle aanbidding oprecht en uitsluitend aan Allah gericht moet zijn. Niemand en niets mag naast Hem als godheid worden aanbeden.</p>"],
+    ["Multiple Choice", "Wat is de betekenis van 'Lā ilāha illā Allāh'?", [
+        "Allah heeft de wereld geschapen",
+        "Er is niets of niemand die het recht heeft aanbeden te worden behalve Allah",
+        "Alle mensen zijn gelijk",
+        "Mohammed ﷺ is de eerste profeet"
+    ], 1],
+
+    ["Explanation", "<h3>De tweede getuigenis</h3><p><b>مُحَمَّدٌ رَسُولُ اللَّهِ</b></p><p><i>Muhammadur-Rasūlullāh</i></p><p>Dit betekent: <b>Mohammed is de Boodschapper van Allah.</b></p><p>Deze getuigenis houdt in dat Mohammed ﷺ werkelijk door Allah gezonden is. Een moslim gelooft in wat hij heeft overgebracht, gehoorzaamt hem in wat hij heeft opgedragen, vermijdt wat hij heeft verboden en aanbidt Allah op de manier die hij heeft onderwezen.</p>"],
+    ["Multiple Choice", "Wat belijd je met 'Muhammadur-Rasūlullāh'?", [
+        "Dat Mohammed ﷺ een engel was",
+        "Dat Mohammed ﷺ de Boodschapper van Allah is",
+        "Dat Mohammed ﷺ Allah is",
+        "Dat Mohammed ﷺ de enige profeet was"
+    ], 1],
+
+    ["Explanation", "<h3>De Shahadah als één geheel</h3><p>De twee delen vullen elkaar aan. <b>Lā ilāha illā Allāh</b> leert dat aanbidding uitsluitend aan Allah toekomt. <b>Muhammadur-Rasūlullāh</b> leert dat we Allah aanbidden volgens de leiding die Zijn Boodschapper ﷺ heeft gebracht.</p><p>Een moslim richt zijn aanbidding dus niet op anderen naast Allah en volgt de Boodschapper ﷺ in zijn geloof en aanbidding.</p>"],
+    ["Multiple Choice", "Waarom horen de twee delen van de Shahadah bij elkaar?", [
+        "Omdat ze allebei dezelfde woorden betekenen",
+        "Omdat het ene deel over Allah gaat en het andere deel over de Boodschapper ﷺ die Zijn leiding heeft overgebracht",
+        "Omdat alleen het tweede deel verplicht is",
+        "Omdat ze alleen tijdens het gebed worden uitgesproken"
+    ], 1],
+
+    ["Did You Know", "Het woord 'Shahadah' is verwant aan het Arabische woord voor getuigenis: het betekent getuigen of verklaren."],
+
+    ["Explanation", "<h3>Waarom is de Shahadah zo belangrijk?</h3><p>De Shahadah is de eerste van de vijf zuilen van de islam. De Profeet Mohammed ﷺ heeft verteld dat de islam op vijf zaken is gebouwd: de getuigenis dat niemand het recht heeft aanbeden te worden behalve Allah en dat Mohammed de Boodschapper van Allah is, het onderhouden van het gebed, het geven van zakaat, het vasten in Ramadan en de bedevaart naar het Huis voor wie daartoe in staat is.</p><p><i>Bron: Sahih al-Bukhari en Sahih Muslim.</i></p>"],
+    ["Multiple Choice", "Welke plaats heeft de Shahadah binnen de vijf zuilen van de islam?", [
+        "De eerste zuil",
+        "De tweede zuil",
+        "De vierde zuil",
+        "De vijfde zuil"
+    ], 0],
+
+    ["Vocab", [
+        ["الشَّهَادَةُ", "Ash-Shahādah", "الشَّهَادَةُ", "De geloofsgetuigenis"],
+        ["لَا إِلَٰهَ إِلَّا اللَّهُ", "Lā ilāha illā Allāh", "لَا إِلَٰهَ إِلَّا اللَّهُ", "Er is niets of niemand die het recht heeft aanbeden te worden behalve Allah"],
+        ["مُحَمَّدٌ", "Muhammad", "مُحَمَّدٌ", "Mohammed"],
+        ["رَسُولُ", "Rasūl", "رَسُولُ", "Boodschapper"],
+        ["اللَّهُ", "Allāh", "اللَّهُ", "Allah"]
+    ]],
+
+    ["Practice", [
+        ["Multiple Choice", [
+            ["Wat is de eerste zuil van de islam?", ["De zakaat", "De Shahadah", "Het vasten", "De hadj"], 1],
+            ["Aan Wie moet alle aanbidding gericht worden?", ["Aan Allah alleen", "Aan engelen", "Aan profeten", "Aan alle schepselen"], 0],
+            ["Wat betekent 'Rasūlullāh'?", ["Het Boek van Allah", "De dienaar van Allah", "De Boodschapper van Allah", "Het Huis van Allah"], 2],
+            ["Welke Arabische zin betekent 'Mohammed is de Boodschapper van Allah'?", ["لَا إِلَٰهَ إِلَّا اللَّهُ", "مُحَمَّدٌ رَسُولُ اللَّهِ", "الشَّهَادَةُ", "رَسُولُ اللَّهِ"], 1]
+        ]],
+        ["Match Pairs", [
+            ["Koppel de Arabische woorden en zinnen aan hun betekenis", [
+                ["الشَّهَادَةُ", "De geloofsgetuigenis"],
+                ["رَسُولُ", "Boodschapper"],
+                ["اللَّهُ", "Allah"],
+                ["مُحَمَّدٌ", "Mohammed"],
+                ["لَا إِلَٰهَ إِلَّا اللَّهُ", "Er is niets of niemand die het recht heeft aanbeden te worden behalve Allah"]
+            ]]
+        ]],
+        ["Type Answer", [
+            ["Vul de ontbrekende woorden aan: Lā ilāha illā ____", "Allāh"],
+            ["Welk Arabisch woord betekent 'Boodschapper'?", "Rasūl"],
+            ["Hoe heet de eerste zuil van de islam?", "Shahadah"]
+        ]],
+        ["Multiple Choice", [
+            ["Welk deel van de Shahadah bevestigt dat aanbidding uitsluitend aan Allah toekomt?", ["Muhammadur-Rasūlullāh", "Lā ilāha illā Allāh", "Ash-Shahādah", "Rasūl"], 1],
+            ["Wat betekent het om Mohammed ﷺ als Boodschapper te erkennen?", ["Zijn boodschap te geloven en zijn leiding te volgen", "Hem te aanbidden", "Hem als engel te beschouwen", "Alleen zijn naam te kennen"], 0]
+        ]]
+    ]],
+
+    ["Summary", "Je hebt geleerd", [
+        "De Shahadah is de eerste zuil van de islam",
+        "De Shahadah bestaat uit twee getuigenissen",
+        "Lā ilāha illā Allāh betekent dat alleen Allah het recht heeft aanbeden te worden",
+        "Muhammadur-Rasūlullāh betekent dat Mohammed ﷺ de Boodschapper van Allah is",
+        "Een moslim aanbidt Allah alleen en volgt de leiding van Zijn Boodschapper ﷺ"
+    ]]
+]

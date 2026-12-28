@@ -1,3 +1,4 @@
+
 import { useParams, Link } from "react-router-dom";
 import { Layout } from "@Web/Component/UI/Layout/Index";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
@@ -9,7 +10,6 @@ import { Tafsir_Dialog } from "@Web/Component/Dialog/Tafsir";
 import { Render_Surah_Dialog } from "@Web/Component/Dialog/Render-Quran/Index";
 
 import { Use_App } from "@Web/Context/App";
-import { Use_Audio } from "@Web/Context/Audio";
 import { Use_Quran_Data } from "@/Hook/Use-Quran-Data";
 import { Use_Reading_Session } from "@/Hook/Use-Reading-Session";
 import { Use_Quran_Goals } from "@/Hook/Use-Quran-Goals";
@@ -64,6 +64,7 @@ const Kalimah = () => {
     verseId: string;
     kalimaId: string;
   }>();
+
   const Surah_ID = parseInt(Surah_Route_ID || "1", 10);
   const Verse_Number = parseInt(Ayah_Route_ID || "1", 10);
   const Kalimah_Index = parseInt(Kalima_Route_ID || "1", 10) - 1;
@@ -80,17 +81,20 @@ const Kalimah = () => {
     Inline_Transliteration: Active_Inline_Transliteration,
     Hide_Ayaat: Hide_Verses_Flag,
     Hide_Verse_Markers: Hide_Verse_Markers_Flag,
-  } = Use_App();
 
-  const {
+    // Audio state and actions from Use_App
     stop: Stop_Audio_Playback,
     Is_Playing: Is_Audio_Playing_Flag,
     Current_Surah: Playing_Surah_Identifier,
     Play_Full_Surah: Play_Full_Surah_Audio,
     Toggle_Play_Pause: Toggle_Play_Pause_Audio,
-  } = Use_Audio();
+    Is_Loading_Corpus_Data,
+  } = Use_App();
 
-  const { data: Backend_Corpus_Data, Is_Loading_Corpus_Data: Is_Loading_Corpus_Data } = useQuery({
+  const {
+    data: Backend_Corpus_Data,
+    isLoading: Is_Loading_Backend_Corpus_Data,
+  } = useQuery({
     queryKey: ["Quran_Corpus_Backend"],
     queryFn: Fetch_Quran_Corpus_From_Backend,
     staleTime: 1000 * 60 * 30,
@@ -102,21 +106,57 @@ const Kalimah = () => {
     staleTime: 1000 * 60 * 60,
   });
 
-  const { data: Surah_Data_Object, Is_Loading_Corpus_Data: Is_Loading_Surah_Data, error: Surah_Data_Error, Refetch: Refetch_Surah_Data } = Use_Quran_Data(Surah_ID);
+  const {
+    data: Surah_Data_Object,
+    Is_Loading_Corpus_Data: Is_Loading_Surah_Data,
+    error: Surah_Data_Error,
+    Refetch: Refetch_Surah_Data,
+  } = Use_Quran_Data(Surah_ID);
+
   const Surah_Verses_Collection = Surah_Data_Object?.Ayaat;
-  const Selected_Verse_Object = useMemo(() => Surah_Verses_Collection?.find((Single_Verse) => Single_Verse.Ayah_ID === Verse_Number), [Surah_Verses_Collection, Verse_Number]);
+
+  const Selected_Verse_Object = useMemo(
+    () => Surah_Verses_Collection?.find((Single_Verse) => Single_Verse.Ayah_ID === Verse_Number),
+    [Surah_Verses_Collection, Verse_Number]
+  );
+
   const Selected_Word_Object = Selected_Verse_Object?.Kalimaat[Kalimah_Index];
 
-  const { Start_Session: Start_Reading_Session, Stop_Session: Stop_Reading_Session, Save_Seconds_To_Goal: Save_Duration_To_Goal, Is_Tracking_Enabled: Reading_Tracker_enabled_Flag } = Use_Reading_Session();
+  const {
+    Start_Session: Start_Reading_Session,
+    Stop_Session: Stop_Reading_Session,
+    Save_Seconds_To_Goal: Save_Duration_To_Goal,
+    Is_Tracking_Enabled: Reading_Tracker_enabled_Flag,
+  } = Use_Reading_Session();
+
   const { Active_Goal: Active_Reading_Goal } = Use_Quran_Goals();
 
   const [Audio_Player_Visible_Flag, Set_Audio_Player_Visible_Flag] = useState(false);
   const [Surah_Information_Dialog_Visible, Set_Surah_Information_Dialog_Visible] = useState(false);
-  const [Render_Quran_Dialog_State, Set_Render_Quran_Dialog_State] = useState<{ Open: boolean; Ayah?: number; Mode: "render" | "embed" }>({ Open: false, Mode: "render" });
 
-  const [Tafsir_Dialog_State, Set_Tafsir_Dialog_State] = useState<{ Open: boolean; Ayah_ID: number }>({ Open: false, Ayah_ID: Verse_Number });
-  const [Notes_Dialog_State, Set_Notes_Dialog_State] = useState<{ Open: boolean; Ayah_ID?: number; Ayah?: any }>({ Open: false });
-  const [Share_Dialog_State, Set_Share_Dialog_State] = useState<{ Open: boolean; Ayah_ID?: number; Ayah_Text?: string; Translation?: string }>({ Open: false });
+  const [Render_Quran_Dialog_State, Set_Render_Quran_Dialog_State] = useState<{
+    Open: boolean;
+    Ayah?: number;
+    Mode: "render" | "embed";
+  }>({ Open: false, Mode: "render" });
+
+  const [Tafsir_Dialog_State, Set_Tafsir_Dialog_State] = useState<{
+    Open: boolean;
+    Ayah_ID: number;
+  }>({ Open: false, Ayah_ID: Verse_Number });
+
+  const [Notes_Dialog_State, Set_Notes_Dialog_State] = useState<{
+    Open: boolean;
+    Ayah_ID?: number;
+    Ayah?: any;
+  }>({ Open: false });
+
+  const [Share_Dialog_State, Set_Share_Dialog_State] = useState<{
+    Open: boolean;
+    Ayah_ID?: number;
+    Ayah_Text?: string;
+    Translation?: string;
+  }>({ Open: false });
 
   const Verse_Element_References = useRef<Map<number, HTMLDivElement>>(new Map());
   const Reading_Session_Interval_Reference = useRef<NodeJS.Timeout | null>(null);
@@ -137,17 +177,28 @@ const Kalimah = () => {
   }, [Backend_Corpus_Data, Surah_ID]);
 
   const Active_Page_Number = useMemo(
-    () => Find_Page_Index_For_Ayah(Current_Surah_Metadata?.Pages as [number, number] | undefined, Surah_ID, Verse_Number, Page_Sections_Corpus_Map),
+    () =>
+      Find_Page_Index_For_Ayah(
+        Current_Surah_Metadata?.Pages as [number, number] | undefined,
+        Surah_ID,
+        Verse_Number,
+        Page_Sections_Corpus_Map
+      ),
     [Current_Surah_Metadata, Surah_ID, Verse_Number, Page_Sections_Corpus_Map]
   );
 
   const Resolve_Font_Family_Class_Name = () => {
     switch (Active_Quran_Font) {
-      case "IndoPak":    return "Font-IndoPak";
-      case "Uthmani_V1": return "Font-Uthmani_V1";
-      case "Uthmani_V2": return "Font-Uthmani_V2";
-      case "Uthmani_V4": return "Font-Uthmani_V4";
-      default:           return "Font-Uthmani";
+      case "IndoPak":
+        return "Font-IndoPak";
+      case "Uthmani_V1":
+        return "Font-Uthmani_V1";
+      case "Uthmani_V2":
+        return "Font-Uthmani_V2";
+      case "Uthmani_V4":
+        return "Font-Uthmani_V4";
+      default:
+        return "Font-Uthmani";
     }
   };
 
@@ -187,19 +238,37 @@ const Kalimah = () => {
 
   useEffect(() => {
     if (!Should_Track_Reading_Session) return;
+
     Start_Reading_Session();
+
     Reading_Session_Interval_Reference.current = setInterval(async () => {
       const Elapsed_Seconds = await Stop_Reading_Session();
-      if (Elapsed_Seconds > 0 && Active_Reading_Goal) Save_Duration_To_Goal(Active_Reading_Goal.id, Elapsed_Seconds);
+
+      if (Elapsed_Seconds > 0 && Active_Reading_Goal) {
+        Save_Duration_To_Goal(Active_Reading_Goal.id, Elapsed_Seconds);
+      }
+
       Start_Reading_Session();
     }, 10000);
+
     return () => {
-      if (Reading_Session_Interval_Reference.current) clearInterval(Reading_Session_Interval_Reference.current);
+      if (Reading_Session_Interval_Reference.current) {
+        clearInterval(Reading_Session_Interval_Reference.current);
+      }
+
       Stop_Reading_Session().then((Elapsed_Seconds) => {
-        if (Elapsed_Seconds > 0 && Active_Reading_Goal) Save_Duration_To_Goal(Active_Reading_Goal.id, Elapsed_Seconds);
+        if (Elapsed_Seconds > 0 && Active_Reading_Goal) {
+          Save_Duration_To_Goal(Active_Reading_Goal.id, Elapsed_Seconds);
+        }
       });
     };
-  }, [Should_Track_Reading_Session, Active_Reading_Goal, Start_Reading_Session, Stop_Reading_Session, Save_Duration_To_Goal]);
+  }, [
+    Should_Track_Reading_Session,
+    Active_Reading_Goal,
+    Start_Reading_Session,
+    Stop_Reading_Session,
+    Save_Duration_To_Goal,
+  ]);
 
   const Total_Words_In_Verse_Count = Selected_Verse_Object?.Kalimaat.length || 0;
   const Has_Previous_Word_Flag = Selected_Verse_Object && Kalimah_Index > 0;
@@ -208,38 +277,54 @@ const Kalimah = () => {
   const Has_Next_Verse_Flag = Surah_Verses_Collection && Verse_Number < Surah_Verses_Collection.length;
 
   const Resolve_Previous_URL_String = (): string | null => {
-    if (Has_Previous_Word_Flag)
+    if (Has_Previous_Word_Flag) {
       return `/Quran/Surah/${Surah_ID}/Ayah/${Verse_Number}/Kalima/${Kalimah_Index}`;
+    }
+
     if (Has_Previous_Verse_Flag && Surah_Verses_Collection) {
       const Previous_Verse_Object = Surah_Verses_Collection[Verse_Number - 2];
       const Last_Word_Index = Previous_Verse_Object.Kalimaat.length;
       return `/Quran/Surah/${Surah_ID}/Ayah/${Verse_Number - 1}/Kalima/${Last_Word_Index}`;
     }
+
     return null;
   };
 
   const Resolve_Next_URL_String = (): string | null => {
-    if (Has_Next_Word_Flag)
+    if (Has_Next_Word_Flag) {
       return `/Quran/Surah/${Surah_ID}/Ayah/${Verse_Number}/Kalima/${Kalimah_Index + 2}`;
-    if (Has_Next_Verse_Flag && Surah_Verses_Collection)
+    }
+
+    if (Has_Next_Verse_Flag && Surah_Verses_Collection) {
       return `/Quran/Surah/${Surah_ID}/Ayah/${Verse_Number + 1}/Kalima/1`;
+    }
+
     return null;
   };
 
   const { Current_Juz: Active_Juz_Number, currentHizb: Active_Hizb_Number } = useMemo(() => {
-    if (!Backend_Corpus_Data?.juzData) return { Current_Juz: 1, currentHizb: 1 };
+    if (!Backend_Corpus_Data?.juzData) {
+      return { Current_Juz: 1, currentHizb: 1 };
+    }
+
     const Juz_Information_Object = Backend_Corpus_Data.juzData.find((Single_Juz: any) =>
       Single_Juz.Surahs.some((Single_Surah: any) => Single_Surah.id === Surah_ID)
     );
+
     const Calculated_Juz_Number = Juz_Information_Object?.juzNumber || 1;
     const Calculated_Hizb_Number = (Calculated_Juz_Number - 1) * 2 + 1;
-    return { Current_Juz: Calculated_Juz_Number, currentHizb: Calculated_Hizb_Number };
+
+    return {
+      Current_Juz: Calculated_Juz_Number,
+      currentHizb: Calculated_Hizb_Number,
+    };
   }, [Backend_Corpus_Data, Surah_ID]);
 
   const Display_Header_Flag = Verse_Number === 1 && Kalimah_Index === 0;
 
   const Handle_Audio_Playback_Toggle = () => {
     Set_Audio_Player_Visible_Flag(true);
+
     if (Playing_Surah_Identifier === Surah_ID && Is_Audio_Playing_Flag) {
       Toggle_Play_Pause_Audio();
     } else if (Playing_Surah_Identifier === Surah_ID && !Is_Audio_Playing_Flag) {
@@ -249,28 +334,50 @@ const Kalimah = () => {
     }
   };
 
-  const Is_Resource_Loading_Flag = Is_Loading_Corpus_Data || Is_Loading_Surah_Data;
+  const Is_Resource_Loading_Flag =
+    Is_Loading_Backend_Corpus_Data ||
+    Is_Loading_Corpus_Data ||
+    Is_Loading_Surah_Data;
 
   if (Is_Resource_Loading_Flag || !Current_Surah_Metadata) {
     return (
       <Layout Hide_Footer>
-        <div className="w-full max-w-[17em] mx-auto px-4 pt-28" style={{ fontSize: Calculated_Arabic_Font_Size }}>
-          <Container className={`w-full ${Display_Header_Flag ? "!rounded-t-none !rounded-b-[48px]" : "!rounded-[48px]"} mb-12`} />
+        <div
+          className="w-full max-w-[17em] mx-auto px-4 pt-28"
+          style={{ fontSize: Calculated_Arabic_Font_Size }}
+        >
+          <Container
+            className={`w-full ${
+              Display_Header_Flag
+                ? "!rounded-t-none !rounded-b-[48px]"
+                : "!rounded-[48px]"
+            } mb-12`}
+          />
         </div>
       </Layout>
     );
   }
 
-  if (Surah_Data_Error || !Selected_Verse_Object || Selected_Word_Object === undefined || !Assembled_Verse_Object || !Assembled_Surah_Metadata) {
+  if (
+    Surah_Data_Error ||
+    !Selected_Verse_Object ||
+    Selected_Word_Object === undefined ||
+    !Assembled_Verse_Object ||
+    !Assembled_Surah_Metadata
+  ) {
     return (
       <Layout Hide_Footer>
-        <div className="w-full max-w-[17em] mx-auto px-4 pt-28" style={{ fontSize: Calculated_Arabic_Font_Size }}>
+        <div
+          className="w-full max-w-[17em] mx-auto px-4 pt-28"
+          style={{ fontSize: Calculated_Arabic_Font_Size }}
+        >
           <Alert variant="destructive" className="mb-8">
             <AlertCircle className="h-4 w-4" />
             <Alert_Description>
               Failed to load Kalimah parameters over the network interface.
             </Alert_Description>
           </Alert>
+
           <div className="text-center">
             <Button onClick={() => Refetch_Surah_Data()}>Retry</Button>
           </div>
@@ -281,7 +388,10 @@ const Kalimah = () => {
 
   return (
     <Layout Hide_Footer>
-      <div style={{ fontSize: Calculated_Arabic_Font_Size }} className="w-full max-w-[17em] mx-auto px-4 pt-28">
+      <div
+        style={{ fontSize: Calculated_Arabic_Font_Size }}
+        className="w-full max-w-[17em] mx-auto px-4 pt-28"
+      >
         {Display_Header_Flag && (
           <Surah_Header
             Surah={Current_Surah_Metadata}
@@ -289,12 +399,22 @@ const Kalimah = () => {
             Arabic_Font_Size={Calculated_Arabic_Font_Size}
             On_Info_Click={() => Set_Surah_Information_Dialog_Visible(true)}
             On_Audio_Click={Handle_Audio_Playback_Toggle}
-            On_Tafsir_Click={() => Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: Verse_Number })}
-            On_Render_Click={() => Set_Render_Quran_Dialog_State({ Open: true, Mode: "render" })}
+            On_Tafsir_Click={() =>
+              Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: Verse_Number })
+            }
+            On_Render_Click={() =>
+              Set_Render_Quran_Dialog_State({ Open: true, Mode: "render" })
+            }
           />
         )}
 
-        <Container className={`w-full ${Display_Header_Flag ? "!rounded-t-none !rounded-b-[48px]" : "!rounded-[48px]"} mb-12`}>
+        <Container
+          className={`w-full ${
+            Display_Header_Flag
+              ? "!rounded-t-none !rounded-b-[48px]"
+              : "!rounded-[48px]"
+          } mb-12`}
+        >
           <div>
             <Ayah_Card
               Ayah={Assembled_Verse_Object}
@@ -304,15 +424,32 @@ const Kalimah = () => {
               Show_Transliteration={false}
               Transliteration_Font_Size={Calculated_Transliteration_Font_Size}
               Translation_Font_Size={Calculated_Translation_Font_Size}
-              Hover_Translation={Active_Hover_Translation !== "None" ? Active_Hover_Translation : undefined}
-              Inline_Translation={Active_Inline_Translation !== "None" ? Active_Inline_Translation : undefined}
-              Inline_Transliteration={Active_Inline_Transliteration !== "None" ? Active_Inline_Transliteration : undefined}
+              Hover_Translation={
+                Active_Hover_Translation !== "None"
+                  ? Active_Hover_Translation
+                  : undefined
+              }
+              Inline_Translation={
+                Active_Inline_Translation !== "None"
+                  ? Active_Inline_Translation
+                  : undefined
+              }
+              Inline_Transliteration={
+                Active_Inline_Transliteration !== "None"
+                  ? Active_Inline_Transliteration
+                  : undefined
+              }
               Ayah_Reference={(DOM_Element: HTMLDivElement | null) => {
-                if (DOM_Element) Verse_Element_References.current.set(Verse_Number, DOM_Element);
+                if (DOM_Element) {
+                  Verse_Element_References.current.set(Verse_Number, DOM_Element);
+                }
               }}
-              On_Tafsir_Click={() => Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: Verse_Number })}
+              On_Tafsir_Click={() =>
+                Set_Tafsir_Dialog_State({ Open: true, Ayah_ID: Verse_Number })
+              }
             />
           </div>
+
           <div className="flex items-center justify-center pb-1">
             <span className="text-sm text-muted-foreground font-medium">
               Juz - {Active_Juz_Number} | Page - {Active_Page_Number} | Hizb - {Active_Hizb_Number}
@@ -321,10 +458,27 @@ const Kalimah = () => {
         </Container>
 
         <div className="flex items-center justify-center gap-2 mt-4">
-          <Button size="sm" variant="ghost" onClick={() => Set_Render_Quran_Dialog_State({ Open: true, Mode: "render" })}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              Set_Render_Quran_Dialog_State({ Open: true, Mode: "render" })
+            }
+          >
             Render Surah
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => Set_Render_Quran_Dialog_State({ Open: true, Mode: "embed", Ayah: Verse_Number })}>
+
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              Set_Render_Quran_Dialog_State({
+                Open: true,
+                Mode: "embed",
+                Ayah: Verse_Number,
+              })
+            }
+          >
             Embed Ayah
           </Button>
         </div>
@@ -340,7 +494,9 @@ const Kalimah = () => {
           ) : (
             <div className="w-[110px]" />
           )}
+
           <div className="flex-1" />
+
           {Resolve_Next_URL_String() ? (
             <Link to={Resolve_Next_URL_String()!}>
               <Button className="gap-2">
@@ -362,6 +518,7 @@ const Kalimah = () => {
               </Button>
             </Link>
           )}
+
           {Next_Surah_Metadata && (
             <Link to={`/Quran/Surah/${Next_Surah_Metadata.id}/Ayah/1/Kalima/1`}>
               <Button className="gap-2">
@@ -385,34 +542,52 @@ const Kalimah = () => {
 
       <Notes_Dialog
         Open={Notes_Dialog_State.Open}
-        On_Open_Change={(Open_State) => Set_Notes_Dialog_State({ ...Notes_Dialog_State, Open: Open_State })}
+        On_Open_Change={(Open_State) =>
+          Set_Notes_Dialog_State({ ...Notes_Dialog_State, Open: Open_State })
+        }
         Surah_ID={Surah_ID}
         Ayah_ID={Notes_Dialog_State.Ayah_ID}
         Ayah={Notes_Dialog_State.Ayah}
       />
+
       <Share_Dialog
         Open={Share_Dialog_State.Open}
-        On_Open_Change={(Open_State) => Set_Share_Dialog_State({ ...Share_Dialog_State, Open: Open_State })}
+        On_Open_Change={(Open_State) =>
+          Set_Share_Dialog_State({ ...Share_Dialog_State, Open: Open_State })
+        }
         SurahId={Surah_ID}
         SurahName={Current_Surah_Metadata.English_Name}
         Ayah_ID={Share_Dialog_State.Ayah_ID}
         Ayah_Text={Share_Dialog_State.Ayah_Text}
         Translation={Share_Dialog_State.Translation}
       />
+
       <Surah_Info_Dialog
         Open={Surah_Information_Dialog_Visible}
         On_Open_Change={Set_Surah_Information_Dialog_Visible}
         SurahId={Surah_ID}
       />
+
       <Tafsir_Dialog
         Open={Tafsir_Dialog_State.Open}
-        On_Open_Change={(Open_State) => Set_Tafsir_Dialog_State((Previous_State) => ({ ...Previous_State, Open: Open_State }))}
+        On_Open_Change={(Open_State) =>
+          Set_Tafsir_Dialog_State((Previous_State) => ({
+            ...Previous_State,
+            Open: Open_State,
+          }))
+        }
         SurahId={Surah_ID}
         Ayah_ID={Tafsir_Dialog_State.Ayah_ID}
       />
+
       <Render_Surah_Dialog
         Open={Render_Quran_Dialog_State.Open}
-        On_Open_Change={(Open_State) => Set_Render_Quran_Dialog_State((Previous_State) => ({ ...Previous_State, Open: Open_State }))}
+        On_Open_Change={(Open_State) =>
+          Set_Render_Quran_Dialog_State((Previous_State) => ({
+            ...Previous_State,
+            Open: Open_State,
+          }))
+        }
         SurahId={Surah_ID}
         Ayah_ID={Render_Quran_Dialog_State.Ayah}
         Mode={Render_Quran_Dialog_State.Mode}

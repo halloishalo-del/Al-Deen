@@ -1,31 +1,20 @@
 // @/Context/App.tsx
-// Samengevoegde context: taal-leer-app (courses, reviews, recall, knoppen) + Quran-app (instellingen, hadith, dua, hifz, gebedstijden)
+// Algemene functionele applicatiestatus en App Storage.
+// Functionele App-state, Auth en Audio worden hier beheerd; UI-voorkeuren blijven in UI_Provider.
 import React, {
-  createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode,
+  createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode,
 } from "react";
-import { Review_State, Create_Review_State, Update_Review } from "@/Library/Spaced-Repetition";
+import type { User, Session } from "@supabase/supabase-js";
+import { Is_Supabase_Configured, supabase } from "@/Integration/supabase/client";
+import { useQuery } from "@tanstack/react-query";
 import type { Recall_Item, Recall_Scope } from "@/Library/Recall";
 import { Browse_Path_To_Url, Same_Browse_Path, URL_To_Browse_Path } from "@/Library/Navigation";
 
 /* ============================================================================
-   TYPES — Taal-app
+   TYPES — App
    ========================================================================== */
 
 export const ALL_LANGUAGES = ["English", "Dutch", "Arabic", "Pashto"];
-
-// Vertaalt de taalcode (Current_Language) naar de naam (Interface_Language)
-const CODE_TO_LANGUAGE: Record<string, string> = {
-  en: "English",
-  nl: "Dutch",
-  fr: "French",
-  ar: "Arabic",
-  ps: "Pashto",
-};
-
-const Language_To_Code = (Name: string): string =>
-  Object.keys(CODE_TO_LANGUAGE).find(
-    (Code) => CODE_TO_LANGUAGE[Code].toLowerCase() === Name.toLowerCase()
-  ) ?? "en";
 
 export interface Course {
   From_Language: string;
@@ -33,10 +22,18 @@ export interface Course {
   To_Language: string;
 }
 
+export interface Reading_Progress {
+  Last_Surah_ID: number;
+  Last_Ayah_ID: number;
+  Last_Juz_ID: number | null;
+  Last_Page_ID: number | null;
+}
+
+export type Audio_Repeat_Mode = "none" | "Surah" | "page" | "Ayah";
+
 // "auto" (Quran-app) is een alias van "system" (taal-app)
 export type Text_Size = "sm" | "md" | "lg";
 export type Filter_Type = "all" | "Marked" | "favorites" | "custom";
-
 
 export interface Active_Recall {
   Scope: Recall_Scope;
@@ -46,78 +43,13 @@ export interface Active_Recall {
   Word_IDs?: string[];
 }
 
-interface App_State {
-  Is_Authenticated: boolean;
-  user: { firstName: string; email: string } | null;
-  Interface_Language: string;
-  Selected_Concept: string | null;
-  Learning_Language: string | null;
-  Introduction_Completed: boolean;
-  courses: Course[];
-  reviews: Review_State[];
-  Recall_Queue: Recall_Item[];
-  Browse_Path: string[];
-  Active_Recall: Active_Recall | null;
-  Recall_Return_Path: string[] | null;
-}
-
 /* ============================================================================
-   TYPES — Quran-app
+   PRAYER TIMES — App-functionaliteit
    ========================================================================== */
-
-export type Quran_Font_Family = "Uthmani" | "Uthmani_V1" | "Uthmani_V2" | "Uthmani_V4" | "IndoPak";
-export type Quran_Layout = "Ayah" | "page";
-
-// Transliterator types (includes "None" option) - for TRANSLITERATION only
-export type Transliterator_Type = "None" | "Standard" | "Academic" | "Phonetic" | "KingFahd";
-
-// Interface for API Translation objects
-export interface Mudkhal_Qaimat_At_Tarjamah {
-  id: string;
-  name: string;
-  Language: string;
-  Edition_Name: string;
-}
-
-export interface Hifz_Progress {
-  Completed_Kalimaat: Set<string>; // keys: `${SurahId}:${Ayah}:${Kalimah_Index}`
-  Mark_Kalimah_Completed: (SurahId: number, Ayah: number, Kalimah_Index: number) => void;
-  Unmark_Kalimah_Completed: (SurahId: number, Ayah: number, Kalimah_Index: number) => void;
-  Is_Kalimah_Completed: (SurahId: number, Ayah: number, Kalimah_Index: number) => boolean;
-  Is_Ayah_Completed: (SurahId: number, Ayah: number, Total_Kalimaat: number) => boolean;
-  Reset_Kalimah: (SurahId: number, Ayah: number, Kalimah_Index: number) => void;
-  Reset_Ayah: (SurahId: number, Ayah: number) => void;
-  Reset_Surah: (SurahId: number) => void;
-  Reset_All: () => void;
-}
 
 type Prayer_Location = { city: string; country: string; lat: number; lng: number };
 
-// Alles van de Quran-kant, ZONDER de gedeelde velden (theme, High_Contrast, settings-sidebar)
-interface Quran_Context_Type {
-  Is_Search_Sidebar_Open: boolean;
-  Set_Search_Sidebar_Open: (Open: boolean) => void;
-  Is_Quran_Nav_Sidebar_Open: boolean;
-  Set_Quran_Nav_Sidebar_Open: (Open: boolean) => void;
-  layout: Quran_Layout;
-  Set_Layout: (layout: Quran_Layout) => void;
-  Current_Language: string;
-  Set_Current_Language: (Language: string) => void;
-  Quran_Font: Quran_Font_Family;
-  Set_Quran_Font: (font: Quran_Font_Family) => void;
-  fontSize: number;
-  Set_Font_Size: (size: number) => void;
-  Translation_Font_Size: number;
-  Set_Translation_Font_Size: (size: number) => void;
-
-  Reading_Idle_Timeout: number;
-  Set_Reading_Idle_Timeout: (Timeout: number) => void;
-  Reading_Save_Interval: number;
-  Set_Reading_Save_Interval: (interval: number) => void;
-  Reading_Tracking_Enabled: boolean;
-  Set_Reading_Tracking_Enabled: (enabled: boolean) => void;
-
-  // Prayer Times
+interface Prayer_Context_Type {
   Prayer_Calculation_Method: number;
   Set_Prayer_Calculation_Method: (method: number) => void;
   Prayer_School: number;
@@ -129,156 +61,95 @@ interface Quran_Context_Type {
   Prayer_Auto_Location: boolean;
   Set_Prayer_Auto_Location: (enabled: boolean) => void;
   Prayer_Saved_Location: Prayer_Location | null;
-  Set_Prayer_Saved_Location: (Location_Data: Prayer_Location | null) => void;
+  Set_Prayer_Saved_Location: (location: Prayer_Location | null) => void;
+}
 
-  // Per-Kalimah Settings
-  Hover_Translation: string;
-  Set_Hover_Translation: (value: string) => void;
-  Hover_Translation_Size: number;
-  Set_Hover_Translation_Size: (size: number) => void;
-  Hover_Transliteration: Transliterator_Type;
-  Set_Hover_Transliteration: (value: Transliterator_Type) => void;
-  Hover_Transliteration_Size: number;
-  Set_Hover_Transliteration_Size: (size: number) => void;
-  Hover_Recitation: boolean;
-  Set_Hover_Recitation: (enabled: boolean) => void;
-  Inline_Translation: string;
-  Set_Inline_Translation: (value: string) => void;
-  Inline_Translation_Size: number;
-  Set_Inline_Translation_Size: (size: number) => void;
-  Inline_Transliteration: Transliterator_Type;
-  Set_Inline_Transliteration: (value: Transliterator_Type) => void;
-  Inline_Transliteration_Size: number;
-  Set_Inline_Transliteration_Size: (size: number) => void;
+interface Persisted_Prayer_Settings {
+  Prayer_Calculation_Method: number;
+  Prayer_School: number;
+  Prayer_Latitude_Method: number;
+  Prayer_Time_Format: "12h" | "24h";
+  Prayer_Auto_Location: boolean;
+  prayerSavedLocationCity: string;
+  prayerSavedLocationCountry: string;
+  prayerSavedLocationLat: number;
+  prayerSavedLocationLng: number;
+}
 
-  // Ayah-Level Settings
-  Ayah_Translation: boolean;
-  Set_Ayah_Translation: (enabled: boolean) => void;
-  Auto_Scroll_During_Playback: boolean;
-  Set_Auto_Scroll_During_Playback: (enabled: boolean) => void;
-  Selected_Translations: string[];
-  Set_Selected_Translations: (Translations: string[]) => void;
-  Show_Arabic_Text: boolean;
-  Set_Show_Arabic_Text: (show: boolean) => void;
+const App_Storage_Key = "App";
+const App_Storage_Version = 1;
+const Prayer_Settings_Key = App_Storage_Key;
+const Default_Prayer_Settings: Persisted_Prayer_Settings = {
+  Prayer_Calculation_Method: 2,
+  Prayer_School: 0,
+  Prayer_Latitude_Method: 3,
+  Prayer_Time_Format: "12h",
+  Prayer_Auto_Location: true,
+  prayerSavedLocationCity: "",
+  prayerSavedLocationCountry: "",
+  prayerSavedLocationLat: 0,
+  prayerSavedLocationLng: 0,
+};
+
+function Parse_Storage_Object(key: string): Record<string, any> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function Is_Reading_Progress(value: unknown): value is Reading_Progress {
+  if (!value || typeof value !== "object") return false;
+  const progress = value as Record<string, unknown>;
+  return (
+    typeof progress.Last_Surah_ID === "number" && Number.isFinite(progress.Last_Surah_ID) &&
+    typeof progress.Last_Ayah_ID === "number" && Number.isFinite(progress.Last_Ayah_ID) &&
+    (progress.Last_Juz_ID === null || (typeof progress.Last_Juz_ID === "number" && Number.isFinite(progress.Last_Juz_ID))) &&
+    (progress.Last_Page_ID === null || (typeof progress.Last_Page_ID === "number" && Number.isFinite(progress.Last_Page_ID)))
+  );
+}
+
+function Load_Prayer_Settings(): Persisted_Prayer_Settings {
+  const current = Parse_Storage_Object(Prayer_Settings_Key);
+  const legacy = Parse_Storage_Object("app-Settings");
+  return { ...Default_Prayer_Settings, ...legacy, ...current };
+}
+
+function Save_Prayer_Settings(settings: Persisted_Prayer_Settings) {
+  try {
+    const current = Parse_Storage_Object(Prayer_Settings_Key);
+    localStorage.setItem(Prayer_Settings_Key, JSON.stringify({ ...current, ...settings }));
+  } catch (error) {
+    console.error("error saving App prayer settings:", error);
+  }
+}
+
+interface App_State {
+  Is_Authenticated: boolean;
+  user: { firstName: string; email: string } | null;
+  Interface_Language: string;
+  Selected_Concept: string | null;
+  Learning_Language: string | null;
+  Introduction_Completed: boolean;
+  courses: Course[];
+  Reading_Progress: Reading_Progress | null;
   Selected_Reciter: string;
-  Set_Selected_Reciter: (Reciter: string) => void;
-  Selected_Translator: string;
-  Set_Selected_Translator: (translator: string) => void;
-
-  // Translation catalog (from API) + User-managed Active Translation IDs
-  Available_Translations: Mudkhal_Qaimat_At_Tarjamah[];
-  Set_Available_Translations: React.Dispatch<React.SetStateAction<Mudkhal_Qaimat_At_Tarjamah[]>>;
-  Active_Translation_IDs: string[];
-  Set_Active_Translation_IDs: React.Dispatch<React.SetStateAction<string[]>>;
-  Toggle_Translation: (id: string) => void;
-
-  // Hadith Settings - General
-  Show_Hadith_Translation: boolean;
-  Set_Show_Hadith_Translation: (enabled: boolean) => void;
-  Show_Hadith_Transliteration: boolean;
-  Set_Show_Hadith_Transliteration: (enabled: boolean) => void;
-
-  // Hadith Settings - Inline
-  Show_Hadith_Inline_Translation: boolean;
-  Set_Show_Hadith_Inline_Translation: (enabled: boolean) => void;
-  Show_Hadith_Inline_Transliteration: boolean;
-  Set_Show_Hadith_Inline_Transliteration: (enabled: boolean) => void;
-
-  // Hadith Settings - Hover
-  Show_Hadith_Hover_Translation: boolean;
-  Set_Show_Hadith_Hover_Translation: (enabled: boolean) => void;
-  Show_Hadith_Hover_Transliteration: boolean;
-  Set_Show_Hadith_Hover_Transliteration: (enabled: boolean) => void;
-
-  // Hadith Settings - Selected Editions
-  Selected_Hadith_Translation_Edition: string;
-  Set_Selected_Hadith_Translation_Edition: (v: string) => void;
-  Selected_Hadith_Transliteration_Edition: string;
-  Set_Selected_Hadith_Transliteration_Edition: (v: string) => void;
-  Selected_Hadith_Inline_Translation_Edition: string;
-  Set_Selected_Hadith_Inline_Translation_Edition: (v: string) => void;
-  Selected_Hadith_Inline_Transliteration_Edition: string;
-  Set_Selected_Hadith_Inline_Transliteration_Edition: (v: string) => void;
-  Selected_Hadith_Hover_Translation_Edition: string;
-  Set_Selected_Hadith_Hover_Translation_Edition: (v: string) => void;
-  Selected_Hadith_Hover_Transliteration_Edition: string;
-  Set_Selected_Hadith_Hover_Transliteration_Edition: (v: string) => void;
-
-  // Hadith font sizes
-  Hadith_Arabic_Font_Size: number;
-  Set_Hadith_Arabic_Font_Size: (size: number) => void;
-  Hadith_Translation_Font_Size: number;
-  Set_Hadith_Translation_Font_Size: (size: number) => void;
-  Hadith_Transliteration_Font_Size: number;
-  Set_Hadith_Transliteration_Font_Size: (size: number) => void;
-  Hadith_Inline_Translation_Font_Size: number;
-  Set_Hadith_Inline_Translation_Font_Size: (size: number) => void;
-  Hadith_Inline_Transliteration_Font_Size: number;
-  Set_Hadith_Inline_Transliteration_Font_Size: (size: number) => void;
-
-  // Dua Settings - General
-  Show_Dua_Translation: boolean;
-  Set_Show_Dua_Translation: (enabled: boolean) => void;
-  Show_Dua_Transliteration: boolean;
-  Set_Show_Dua_Transliteration: (enabled: boolean) => void;
-
-  // Dua Settings - Inline
-  Show_Dua_Inline_Translation: boolean;
-  Set_Show_Dua_Inline_Translation: (enabled: boolean) => void;
-  Show_Dua_Inline_Transliteration: boolean;
-  Set_Show_Dua_Inline_Transliteration: (enabled: boolean) => void;
-
-  // Dua Settings - Hover
-  Show_Dua_Hover_Translation: boolean;
-  Set_Show_Dua_Hover_Translation: (enabled: boolean) => void;
-  Show_Dua_Hover_Transliteration: boolean;
-  Set_Show_Dua_Hover_Transliteration: (enabled: boolean) => void;
-
-  // Dua font sizes
-  Dua_Arabic_Font_Size: number;
-  Set_Dua_Arabic_Font_Size: (size: number) => void;
-  Dua_Translation_Font_Size: number;
-  Set_Dua_Translation_Font_Size: (size: number) => void;
-  Dua_Transliteration_Font_Size: number;
-  Set_Dua_Transliteration_Font_Size: (size: number) => void;
-  Dua_Inline_Translation_Font_Size: number;
-  Set_Dua_Inline_Translation_Font_Size: (size: number) => void;
-  Dua_Inline_Transliteration_Font_Size: number;
-  Set_Dua_Inline_Transliteration_Font_Size: (size: number) => void;
-
-  // Transliteration Settings (Ayah Level)
-  Transliteration_Size: number;
-  Set_Transliteration_Size: (size: number) => void;
-  Selected_Ayah_Transliterator: Transliterator_Type;
-  Set_Selected_Ayah_Transliterator: (transliterator: Transliterator_Type) => void;
-
-  // Surah Info Settings
-  Surah_Info_Provider: string;
-  Set_Surah_Info_Provider: (provider: string) => void;
-  Surah_Info_Text_Size: number;
-  Set_Surah_Info_Text_Size: (size: number) => void;
-
-  // Tafsir Settings
-  Tafsir_Provider: string;
-  Set_Tafsir_Provider: (provider: string) => void;
-  Tafsir_Text_Size: number;
-  Set_Tafsir_Text_Size: (size: number) => void;
-
-  Hide_Ayaat: boolean;
-  Set_Hide_Ayaat: (value: boolean) => void;
-  Hide_Verse_Markers: boolean;
-  Set_Hide_Ayah_Markers: (value: boolean) => void;
-  Record_Audio_Enabled: boolean;
-  Set_Record_Audio_Enabled: (value: boolean) => void;
-  Hifz: Hifz_Progress;
+  Audio_Playback_Speed: number;
+  Audio_Repeat_Mode: Audio_Repeat_Mode;
+  Recall_Queue: Recall_Item[];
+  Browse_Path: string[];
+  Active_Recall: Active_Recall | null;
+  Recall_Return_Path: string[] | null;
 }
 
 /* ============================================================================
    GECOMBINEERD CONTEXT TYPE
    ========================================================================== */
 
-interface App_Context_Type extends App_State, Quran_Context_Type {
-  // Taal-app
+interface App_Context_Type extends App_State, Prayer_Context_Type {
+  // App
   Available_Learning_Languages: string[];
   Active_Languages: string[];
   Inactive_Languages: string[];
@@ -292,11 +163,15 @@ interface App_Context_Type extends App_State, Quran_Context_Type {
   Complete_Introduction: () => void;
   Add_Course: (course: Course) => boolean;
   Set_Active_Course: (course: Course) => void;
-  Get_Review: (Word_ID: string) => Review_State;
-  Record_Review: (Word_ID: string, Correct: boolean) => void;
   Remove_Course: (Course_Name: string) => void;
 
-  // Gedeeld (theme / contrast / settings-sidebar)
+  // Reading Progress — functionele App-data, opgeslagen onder App Storage
+  Set_Reading_Progress: (progress: Reading_Progress | null) => void;
+  Set_Selected_Reciter: (reciter: string) => void;
+  Set_Audio_Playback_Speed: (speed: number) => void;
+  Set_Audio_Repeat_Mode: (mode: Audio_Repeat_Mode) => void;
+
+  // Gedeeld (tijdelijke settings-sidebar state)
   Is_Settings_Sidebar_Open: boolean;
   Set_Settings_Sidebar_Open: (open: boolean) => void;
 
@@ -325,14 +200,14 @@ interface App_Context_Type extends App_State, Quran_Context_Type {
 
 const AppContext = createContext<App_Context_Type | null>(null);
 
-export function Use_App() {
+function Use_App_State() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("Use_App must be inside App_Provider");
   return ctx;
 }
 
 /* ============================================================================
-   DEFAULTS & STORAGE — Taal-app
+   DEFAULTS & STORAGE — App
    ========================================================================== */
 
 const Default_State: App_State = {
@@ -343,226 +218,48 @@ const Default_State: App_State = {
   Learning_Language: null,
   Introduction_Completed: false,
   courses: [],
-  reviews: [],
+  Reading_Progress: null,
+  Selected_Reciter: "Alafasy_128kbps",
+  Audio_Playback_Speed: 1,
+  Audio_Repeat_Mode: "none",
   Recall_Queue: [],
   Browse_Path: [],
   Active_Recall: null,
   Recall_Return_Path: null,
 };
 
-const App_Storage_Key = "appState";
-
 /* ============================================================================
-   DEFAULTS & STORAGE — Quran-app
-   ========================================================================== */
-
-const Storage_Key = "app-Settings";
-const Active_Translations_Storage_Key = "quran_active_translation_ids";
-
-// Let op: theme en High_Contrast zitten niet meer hier, die staan in de gedeelde app-state.
-interface Persisted_Settings {
-  Current_Language: string;
-  layout: Quran_Layout;
-  Quran_Font: Quran_Font_Family;
-  fontSize: number;
-  Translation_Font_Size: number;
-  // Prayer Times
-  Prayer_Calculation_Method: number;
-  Prayer_School: number;
-  Prayer_Latitude_Method: number;
-  Prayer_Time_Format: "12h" | "24h";
-  Prayer_Auto_Location: boolean;
-  prayerSavedLocationCity: string;
-  prayerSavedLocationCountry: string;
-  prayerSavedLocationLat: number;
-  prayerSavedLocationLng: number;
-  // Per-Kalimah Settings
-  Hover_Translation: string;
-  Hover_Translation_Size: number;
-  Hover_Transliteration: Transliterator_Type;
-  Hover_Transliteration_Size: number;
-  Hover_Recitation: boolean;
-  Inline_Translation: string;
-  Inline_Translation_Size: number;
-  Inline_Transliteration: Transliterator_Type;
-  Inline_Transliteration_Size: number;
-  // Ayah-Level Settings
-  Ayah_Translation: boolean;
-  Auto_Scroll_During_Playback: boolean;
-  Show_Arabic_Text: boolean;
-  Selected_Reciter: string;
-  Selected_Translator: string;
-  // Hadith Settings - Toggles
-  Show_Hadith_Translation: boolean;
-  Show_Hadith_Transliteration: boolean;
-  Show_Hadith_Inline_Translation: boolean;
-  Show_Hadith_Inline_Transliteration: boolean;
-  Show_Hadith_Hover_Translation: boolean;
-  Show_Hadith_Hover_Transliteration: boolean;
-  // Hadith Settings - Selected Editions
-  Selected_Hadith_Translation_Edition: string;
-  Selected_Hadith_Transliteration_Edition: string;
-  Selected_Hadith_Inline_Translation_Edition: string;
-  Selected_Hadith_Inline_Transliteration_Edition: string;
-  Selected_Hadith_Hover_Translation_Edition: string;
-  Selected_Hadith_Hover_Transliteration_Edition: string;
-  // Hadith font sizes
-  Hadith_Arabic_Font_Size: number;
-  Hadith_Translation_Font_Size: number;
-  Hadith_Transliteration_Font_Size: number;
-  Hadith_Inline_Translation_Font_Size: number;
-  Hadith_Inline_Transliteration_Font_Size: number;
-  // Dua Settings
-  Show_Dua_Translation: boolean;
-  Show_Dua_Transliteration: boolean;
-  Show_Dua_Inline_Translation: boolean;
-  Show_Dua_Inline_Transliteration: boolean;
-  Show_Dua_Hover_Translation: boolean;
-  Show_Dua_Hover_Transliteration: boolean;
-  Dua_Arabic_Font_Size: number;
-  Dua_Translation_Font_Size: number;
-  Dua_Transliteration_Font_Size: number;
-  Dua_Inline_Translation_Font_Size: number;
-  Dua_Inline_Transliteration_Font_Size: number;
-  // Transliteration Settings (Ayah Level)
-  Transliteration_Size: number;
-  Selected_Ayah_Transliterator: Transliterator_Type;
-
-  Hide_Ayaat: boolean;
-  Hide_Verse_Markers: boolean;
-  Record_Audio_Enabled: boolean;
-
-  // Tafsir Settings
-  Tafsir_Provider: string;
-  Tafsir_Text_Size: number;
-
-  // Surah Info
-  Surah_Info_Provider: string;
-  Surah_Info_Text_Size: number;
-
-  Reading_Idle_Timeout: number;
-  Reading_Save_Interval: number;
-  Reading_Tracking_Enabled: boolean;
-}
-
-const Defaults: Persisted_Settings = {
-  Current_Language: "en",
-  layout: "Ayah",
-  Quran_Font: "Uthmani",
-  fontSize: 5,
-  Translation_Font_Size: 3,
-  // Prayer Times defaults
-  Prayer_Calculation_Method: 2,
-  Prayer_School: 0,
-  Prayer_Latitude_Method: 3,
-  Prayer_Time_Format: "12h",
-  Prayer_Auto_Location: true,
-  prayerSavedLocationCity: "",
-  prayerSavedLocationCountry: "",
-  prayerSavedLocationLat: 0,
-  prayerSavedLocationLng: 0,
-  // Per-Kalimah defaults
-  Hover_Translation: "Direct",
-  Hover_Translation_Size: 3,
-  Hover_Transliteration: "None",
-  Hover_Transliteration_Size: 3,
-  Hover_Recitation: true,
-  Inline_Translation: "None",
-  Inline_Translation_Size: 3,
-  Inline_Transliteration: "None",
-  Inline_Transliteration_Size: 3,
-  // Ayah-Level defaults
-  Ayah_Translation: true,
-  Auto_Scroll_During_Playback: true,
-  Show_Arabic_Text: true,
-  Selected_Reciter: "Mishary_Rashid_Alafasy",
-  Selected_Translator: "Direct",
-  // Hadith defaults - Toggles
-  Show_Hadith_Translation: true,
-  Show_Hadith_Transliteration: false,
-  Show_Hadith_Inline_Translation: false,
-  Show_Hadith_Inline_Transliteration: false,
-  Show_Hadith_Hover_Translation: true,
-  Show_Hadith_Hover_Transliteration: true,
-  // Hadith defaults - Selected Editions
-  Selected_Hadith_Translation_Edition: "English",
-  Selected_Hadith_Transliteration_Edition: "",
-  Selected_Hadith_Inline_Translation_Edition: "",
-  Selected_Hadith_Inline_Transliteration_Edition: "",
-  Selected_Hadith_Hover_Translation_Edition: "",
-  Selected_Hadith_Hover_Transliteration_Edition: "",
-  // Hadith font sizes
-  Hadith_Arabic_Font_Size: 7,
-  Hadith_Translation_Font_Size: 7,
-  Hadith_Transliteration_Font_Size: 7,
-  Hadith_Inline_Translation_Font_Size: 2,
-  Hadith_Inline_Transliteration_Font_Size: 2,
-  // Dua defaults
-  Show_Dua_Translation: true,
-  Show_Dua_Transliteration: false,
-  Show_Dua_Inline_Translation: true,
-  Show_Dua_Inline_Transliteration: false,
-  Show_Dua_Hover_Translation: false,
-  Show_Dua_Hover_Transliteration: false,
-  Dua_Arabic_Font_Size: 5,
-  Dua_Translation_Font_Size: 3,
-  Dua_Transliteration_Font_Size: 3,
-  Dua_Inline_Translation_Font_Size: 2,
-  Dua_Inline_Transliteration_Font_Size: 2,
-  // Transliteration defaults
-  Transliteration_Size: 3,
-  Selected_Ayah_Transliterator: "None",
-  // Surah Info
-  Surah_Info_Provider: "Ibn-Ashur",
-  Surah_Info_Text_Size: 3,
-  // Tafsir
-  Tafsir_Provider: "Ibn-Kathir",
-  Tafsir_Text_Size: 3,
-
-  Hide_Ayaat: false,
-  Hide_Verse_Markers: false,
-  Record_Audio_Enabled: false,
-
-  Reading_Idle_Timeout: 60, // seconden
-  Reading_Save_Interval: 10, // seconden
-  Reading_Tracking_Enabled: true,
-};
-
-
-function Load_Settings(): Persisted_Settings {
-  try {
-    const saved = localStorage.getItem(Storage_Key);
-    if (saved) return { ...Defaults, ...JSON.parse(saved) };
-  } catch {}
-  return Defaults;
-}
-
-function Save_Settings(s: Persisted_Settings) {
-  try { localStorage.setItem(Storage_Key, JSON.stringify(s)); } catch {}
-}
-
-function Load_Active_Translation_IDs(): string[] {
-  try {
-    const saved = localStorage.getItem(Active_Translations_Storage_Key);
-    if (!saved) return [];
-    const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-/* ============================================================================
-   STATE INITIALISATIE — Taal-app (+ migratie van gedeelde velden)
+   STATE INITIALISATIE — App (+ migratie van bestaande velden)
    ========================================================================== */
 
 function Load_App_State(): App_State {
   const URL_Path = typeof window !== "undefined" ? URL_To_Browse_Path(window.location.pathname) : null;
 
-  const saved = localStorage.getItem(App_Storage_Key);
-  if (saved) {
-    const parsed = JSON.parse(saved);
+  const legacy = Parse_Storage_Object("appState");
+  const current = Parse_Storage_Object(App_Storage_Key);
+  const parsed = { ...legacy, ...current };
+
+  // Migratie van de vroegere losse localStorage-key naar App.Reading_Progress.
+  let Legacy_Reading_Progress: Reading_Progress | null = null;
+  try {
+    const oldProgress = JSON.parse(localStorage.getItem("reading_progress") || "null");
+    if (Is_Reading_Progress(oldProgress)) Legacy_Reading_Progress = oldProgress;
+  } catch {
+    Legacy_Reading_Progress = null;
+  }
+
+  if (Object.keys(parsed).length > 0 || Legacy_Reading_Progress !== null) {
     const {
+      Version: _storageVersion,
+      Prayer_Calculation_Method: _prayerMethod,
+      Prayer_School: _prayerSchool,
+      Prayer_Latitude_Method: _prayerLatitudeMethod,
+      Prayer_Time_Format: _prayerTimeFormat,
+      Prayer_Auto_Location: _prayerAutoLocation,
+      prayerSavedLocationCity: _prayerCity,
+      prayerSavedLocationCountry: _prayerCountry,
+      prayerSavedLocationLat: _prayerLat,
+      prayerSavedLocationLng: _prayerLng,
       streak, xp, lastPracticeDate,
       practiceScope, pathProgress, exerciseStats,
       Is_Settings_Sidebar_Open: _ignored,
@@ -578,6 +275,18 @@ function Load_App_State(): App_State {
       Selected_Concept: "language",
     };
     merged.courses = (merged.courses ?? []).filter((c: Course) => c.concept === "language");
+    merged.Reading_Progress = Is_Reading_Progress(clean.Reading_Progress)
+      ? clean.Reading_Progress
+      : Legacy_Reading_Progress;
+    merged.Selected_Reciter = typeof merged.Selected_Reciter === "string" && merged.Selected_Reciter.trim()
+      ? merged.Selected_Reciter
+      : Default_State.Selected_Reciter;
+    merged.Audio_Playback_Speed = typeof merged.Audio_Playback_Speed === "number" && Number.isFinite(merged.Audio_Playback_Speed) && merged.Audio_Playback_Speed > 0
+      ? merged.Audio_Playback_Speed
+      : Default_State.Audio_Playback_Speed;
+    merged.Audio_Repeat_Mode = ["none", "Surah", "page", "Ayah"].includes(merged.Audio_Repeat_Mode)
+      ? merged.Audio_Repeat_Mode
+      : Default_State.Audio_Repeat_Mode;
     merged.Recall_Queue = Array.isArray(merged.Recall_Queue) ? merged.Recall_Queue : [];
     merged.Browse_Path = URL_Path ?? (Array.isArray(merged.Browse_Path) ? merged.Browse_Path : []);
     merged.Active_Recall = merged.Active_Recall ?? null;
@@ -585,20 +294,58 @@ function Load_App_State(): App_State {
     return merged;
   }
 
-  return URL_Path ? { ...Default_State, Browse_Path: URL_Path } : Default_State;
+  return {
+    ...Default_State,
+    ...(URL_Path ? { Browse_Path: URL_Path } : {}),
+    Reading_Progress: Legacy_Reading_Progress,
+  };
 }
 
 /* ============================================================================
    PROVIDER
    ========================================================================== */
 
-export function App_Provider({ children }: { children: ReactNode }) {
+function App_Provider_Content({ children }: { children: ReactNode }) {
+  const Initial_Prayer_Settings = useMemo(() => Load_Prayer_Settings(), []);
+  const [Prayer_Calculation_Method, Set_Prayer_Calculation_Method] = useState(Initial_Prayer_Settings.Prayer_Calculation_Method);
+  const [Prayer_School, Set_Prayer_School] = useState(Initial_Prayer_Settings.Prayer_School);
+  const [Prayer_Latitude_Method, Set_Prayer_Latitude_Method] = useState(Initial_Prayer_Settings.Prayer_Latitude_Method);
+  const [Prayer_Time_Format, Set_Prayer_Time_Format] = useState<"12h" | "24h">(Initial_Prayer_Settings.Prayer_Time_Format);
+  const [Prayer_Auto_Location, Set_Prayer_Auto_Location] = useState(Initial_Prayer_Settings.Prayer_Auto_Location);
+  const [Prayer_Saved_Location, Set_Prayer_Saved_Location_State] = useState<Prayer_Location | null>(
+    Initial_Prayer_Settings.prayerSavedLocationCity
+      ? {
+          city: Initial_Prayer_Settings.prayerSavedLocationCity,
+          country: Initial_Prayer_Settings.prayerSavedLocationCountry,
+          lat: Initial_Prayer_Settings.prayerSavedLocationLat,
+          lng: Initial_Prayer_Settings.prayerSavedLocationLng,
+        }
+      : null
+  );
+  const Set_Prayer_Saved_Location = useCallback((location: Prayer_Location | null) => {
+    Set_Prayer_Saved_Location_State(location);
+  }, []);
+
+  useEffect(() => {
+    Save_Prayer_Settings({
+      Prayer_Calculation_Method,
+      Prayer_School,
+      Prayer_Latitude_Method,
+      Prayer_Time_Format,
+      Prayer_Auto_Location,
+      prayerSavedLocationCity: Prayer_Saved_Location?.city || "",
+      prayerSavedLocationCountry: Prayer_Saved_Location?.country || "",
+      prayerSavedLocationLat: Prayer_Saved_Location?.lat || 0,
+      prayerSavedLocationLng: Prayer_Saved_Location?.lng || 0,
+    });
+  }, [Prayer_Calculation_Method, Prayer_School, Prayer_Latitude_Method, Prayer_Time_Format, Prayer_Auto_Location, Prayer_Saved_Location]);
+
   /* ---------------------------------------------------------------------- */
-  /* Taal-app state                                                          */
+  /* App state                                                               */
   /* ---------------------------------------------------------------------- */
   const [state, setState] = useState<App_State>(() => Load_App_State());
 
-  // Gedeeld: één settings-sidebar
+  // Tijdelijke UI-state blijft in React en wordt niet in App Storage bewaard.
   const [Is_Settings_Sidebar_Open, Set_Settings_Sidebar_Open] = useState(false);
 
   const Current_Interface = state.Interface_Language;
@@ -608,8 +355,7 @@ export function App_Provider({ children }: { children: ReactNode }) {
   );
 
   // Alleen cursussen van de huidige app-taal EN het huidige concept
-  // bepalen welke doeltalen al toegevoegd zijn. Een cursus voor een ander
-  // concept mag een taal niet uit de Add-lijst verbergen.
+  // bepalen welke doeltalen al toegevoegd zijn.
   const Active_Languages = ALL_LANGUAGES.filter((lang) =>
     state.courses.some(
       (course) =>
@@ -626,7 +372,16 @@ export function App_Provider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    localStorage.setItem(App_Storage_Key, JSON.stringify(state));
+    try {
+      const current = Parse_Storage_Object(App_Storage_Key);
+      localStorage.setItem(App_Storage_Key, JSON.stringify({ ...current, Version: App_Storage_Version, ...state }));
+      // De oude losse key is na migratie niet meer nodig.
+      if (localStorage.getItem("reading_progress") !== null) {
+        localStorage.removeItem("reading_progress");
+      }
+    } catch (error) {
+      console.error("error saving App state:", error);
+    }
   }, [state]);
 
   useEffect(() => {
@@ -650,6 +405,19 @@ export function App_Provider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("popstate", Handle_Pop_State);
   }, []);
 
+  const Set_Reading_Progress = useCallback((Reading_Progress: Reading_Progress | null) => {
+    setState((s) => ({ ...s, Reading_Progress }));
+  }, []);
+  const Set_Selected_Reciter = useCallback((Selected_Reciter: string) => {
+    setState((s) => ({ ...s, Selected_Reciter }));
+  }, []);
+  const Set_Audio_Playback_Speed = useCallback((Audio_Playback_Speed: number) => {
+    if (!Number.isFinite(Audio_Playback_Speed) || Audio_Playback_Speed <= 0) return;
+    setState((s) => ({ ...s, Audio_Playback_Speed }));
+  }, []);
+  const Set_Audio_Repeat_Mode = useCallback((Audio_Repeat_Mode: Audio_Repeat_Mode) => {
+    setState((s) => ({ ...s, Audio_Repeat_Mode }));
+  }, []);
 
   const Ensure_Course = (s: App_State, From_Language: string): App_State => {
     const To_Language =
@@ -694,9 +462,7 @@ export function App_Provider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
-    setState((s) => ({
-      ...Default_State,
-    }));
+    setState({ ...Default_State });
   };
 
   const Set_Interface_Language = (lang: string) =>
@@ -735,7 +501,6 @@ export function App_Provider({ children }: { children: ReactNode }) {
         c.To_Language.toLowerCase() === course.To_Language.toLowerCase()
     );
     if (exists) return false;
-    Set_Current_Language(Language_To_Code(course.From_Language));
     setState((s) => ({
       ...s,
       courses: [...s.courses, course],
@@ -747,33 +512,12 @@ export function App_Provider({ children }: { children: ReactNode }) {
   };
 
   const Set_Active_Course = (course: Course) => {
-    Set_Current_Language(Language_To_Code(course.From_Language));
     setState((s) => ({
       ...s,
       Interface_Language: course.From_Language,
       Selected_Concept: course.concept,
       Learning_Language: course.To_Language,
     }));
-  };
-
-  const Get_Review = (Word_ID: string): Review_State => {
-    const existing = state.reviews.find((r) => r.Word_ID === Word_ID);
-    if (!existing) return Create_Review_State(Word_ID);
-    return { ease: 2.5, reps: existing.learned ? 1 : 0, lapses: 0, ...existing };
-  };
-
-  const Record_Review = (Word_ID: string, Correct: boolean) => {
-    setState((s) => {
-      const existing = s.reviews.find((r) => r.Word_ID === Word_ID);
-      const current: Review_State = existing
-        ? { ease: 2.5, reps: existing.learned ? 1 : 0, lapses: 0, ...existing }
-        : Create_Review_State(Word_ID);
-      const updated = Update_Review(current, Correct);
-      const reviews = existing
-        ? s.reviews.map((r) => (r.Word_ID === Word_ID ? updated : r))
-        : [...s.reviews, updated];
-      return { ...s, reviews };
-    });
   };
 
   const Remove_Course = (Course_Name: string) => {
@@ -792,12 +536,12 @@ export function App_Provider({ children }: { children: ReactNode }) {
     });
   };
 
-
   const Add_Recall_Item = (item: Recall_Item) =>
     setState((s) => {
       const others = s.Recall_Queue.filter((r) => r.id !== item.id);
       return { ...s, Recall_Queue: [...others, item] };
     });
+
   const Remove_Recall_Item = (id: string) =>
     setState((s) => ({ ...s, Recall_Queue: s.Recall_Queue.filter((r) => r.id !== id) }));
 
@@ -816,391 +560,41 @@ export function App_Provider({ children }: { children: ReactNode }) {
   const [Selected_Filter, Set_Selected_Filter] = useState<Filter_Type>("all");
 
   /* ---------------------------------------------------------------------- */
-  /* Quran-app state                                                         */
-  /* ---------------------------------------------------------------------- */
-  const initial = useMemo(() => Load_Settings(), []);
-
-  const [Is_Search_Sidebar_Open, Set_Search_Sidebar_Open] = useState(false);
-  const [Is_Quran_Nav_Sidebar_Open, Set_Quran_Nav_Sidebar_Open] = useState(false);
-
-  const [layout, Set_Layout] = useState<Quran_Layout>(initial.layout);
-  const [Current_Language, Set_Current_Language] = useState(initial.Current_Language);
-  const [Quran_Font, Set_Quran_Font] = useState<Quran_Font_Family>(initial.Quran_Font);
-  const [fontSize, Set_Font_Size] = useState(initial.fontSize);
-  const [Translation_Font_Size, Set_Translation_Font_Size] = useState(initial.Translation_Font_Size);
-
-  // Houd de interfacetaal van de taal-app gelijk aan de gekozen taal
-  useEffect(() => {
-    const Name = CODE_TO_LANGUAGE[Current_Language] ?? "English";
-    if (state.Interface_Language !== Name) Set_Interface_Language(Name);
-  }, [Current_Language, state.Interface_Language]);
-
-  // Prayer Times Settings
-  const [Prayer_Calculation_Method, Set_Prayer_Calculation_Method] = useState(initial.Prayer_Calculation_Method);
-  const [Prayer_School, Set_Prayer_School] = useState(initial.Prayer_School);
-  const [Prayer_Latitude_Method, Set_Prayer_Latitude_Method] = useState(initial.Prayer_Latitude_Method);
-  const [Prayer_Time_Format, Set_Prayer_Time_Format] = useState<"12h" | "24h">(initial.Prayer_Time_Format);
-  const [Prayer_Auto_Location, Set_Prayer_Auto_Location] = useState(initial.Prayer_Auto_Location);
-  const [Prayer_Saved_Location, Set_Prayer_Saved_Location_State] = useState<Prayer_Location | null>(
-    initial.prayerSavedLocationCity
-      ? {
-          city: initial.prayerSavedLocationCity,
-          country: initial.prayerSavedLocationCountry,
-          lat: initial.prayerSavedLocationLat,
-          lng: initial.prayerSavedLocationLng,
-        }
-      : null
-  );
-
-  const Set_Prayer_Saved_Location = useCallback((Location_Data: Prayer_Location | null) => {
-    Set_Prayer_Saved_Location_State(Location_Data);
-  }, []);
-
-  // Per-Kalimah Settings
-  const [Hover_Translation, Set_Hover_Translation] = useState<string>(initial.Hover_Translation);
-  const [Hover_Translation_Size, Set_Hover_Translation_Size] = useState(initial.Hover_Translation_Size);
-  const [Hover_Transliteration, Set_Hover_Transliteration] = useState<Transliterator_Type>(initial.Hover_Transliteration);
-  const [Hover_Transliteration_Size, Set_Hover_Transliteration_Size] = useState(initial.Hover_Transliteration_Size);
-  const [Hover_Recitation, Set_Hover_Recitation] = useState(initial.Hover_Recitation);
-  const [Inline_Translation, Set_Inline_Translation] = useState<string>(initial.Inline_Translation);
-  const [Inline_Translation_Size, Set_Inline_Translation_Size] = useState(initial.Inline_Translation_Size);
-  const [Inline_Transliteration, Set_Inline_Transliteration] = useState<Transliterator_Type>(initial.Inline_Transliteration);
-  const [Inline_Transliteration_Size, Set_Inline_Transliteration_Size] = useState(initial.Inline_Transliteration_Size);
-
-  // Ayah-Level Settings
-  const [Ayah_Translation, Set_Ayah_Translation] = useState(initial.Ayah_Translation);
-  const [Auto_Scroll_During_Playback, Set_Auto_Scroll_During_Playback] = useState(initial.Auto_Scroll_During_Playback);
-  const [Selected_Translations, Set_Selected_Translations] = useState<string[]>(["Translation"]);
-  const [Show_Arabic_Text, Set_Show_Arabic_Text] = useState(initial.Show_Arabic_Text);
-  const [Selected_Reciter, Set_Selected_Reciter] = useState(initial.Selected_Reciter);
-  const [Selected_Translator, Set_Selected_Translator] = useState(initial.Selected_Translator);
-
-  // Translation catalog (from API) + Active Translation IDs
-  const [Available_Translations, Set_Available_Translations] = useState<Mudkhal_Qaimat_At_Tarjamah[]>([]);
-  const [Active_Translation_IDs, Set_Active_Translation_IDs] = useState<string[]>(() => Load_Active_Translation_IDs());
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(Active_Translations_Storage_Key, JSON.stringify(Active_Translation_IDs));
-    } catch (error) {
-      console.error("Failed to save Active Translation IDs:", error);
-    }
-  }, [Active_Translation_IDs]);
-
-  const Toggle_Translation = useCallback((id: string) => {
-    Set_Active_Translation_IDs((Prev_IDs) =>
-      Prev_IDs.includes(id) ? Prev_IDs.filter((item) => item !== id) : [...Prev_IDs, id]
-    );
-  }, []);
-
-  // Hadith Settings
-  const [Show_Hadith_Translation, Set_Show_Hadith_Translation] = useState(initial.Show_Hadith_Translation);
-  const [Show_Hadith_Transliteration, Set_Show_Hadith_Transliteration] = useState(initial.Show_Hadith_Transliteration);
-  const [Show_Hadith_Inline_Translation, Set_Show_Hadith_Inline_Translation] = useState(initial.Show_Hadith_Inline_Translation);
-  const [Show_Hadith_Inline_Transliteration, Set_Show_Hadith_Inline_Transliteration] = useState(initial.Show_Hadith_Inline_Transliteration);
-  const [Show_Hadith_Hover_Translation, Set_Show_Hadith_Hover_Translation] = useState(initial.Show_Hadith_Hover_Translation);
-  const [Show_Hadith_Hover_Transliteration, Set_Show_Hadith_Hover_Transliteration] = useState(initial.Show_Hadith_Hover_Transliteration);
-
-  // Hadith Edition selections
-  const [Selected_Hadith_Translation_Edition, Set_Selected_Hadith_Translation_Edition] = useState(initial.Selected_Hadith_Translation_Edition);
-  const [Selected_Hadith_Transliteration_Edition, Set_Selected_Hadith_Transliteration_Edition] = useState(initial.Selected_Hadith_Transliteration_Edition);
-  const [Selected_Hadith_Inline_Translation_Edition, Set_Selected_Hadith_Inline_Translation_Edition] = useState(initial.Selected_Hadith_Inline_Translation_Edition);
-  const [Selected_Hadith_Inline_Transliteration_Edition, Set_Selected_Hadith_Inline_Transliteration_Edition] = useState(initial.Selected_Hadith_Inline_Transliteration_Edition);
-  const [Selected_Hadith_Hover_Translation_Edition, Set_Selected_Hadith_Hover_Translation_Edition] = useState(initial.Selected_Hadith_Hover_Translation_Edition);
-  const [Selected_Hadith_Hover_Transliteration_Edition, Set_Selected_Hadith_Hover_Transliteration_Edition] = useState(initial.Selected_Hadith_Hover_Transliteration_Edition);
-
-  // Hadith font sizes
-  const [Hadith_Arabic_Font_Size, Set_Hadith_Arabic_Font_Size] = useState(initial.Hadith_Arabic_Font_Size);
-  const [Hadith_Translation_Font_Size, Set_Hadith_Translation_Font_Size] = useState(initial.Hadith_Translation_Font_Size);
-  const [Hadith_Transliteration_Font_Size, Set_Hadith_Transliteration_Font_Size] = useState(initial.Hadith_Transliteration_Font_Size);
-  const [Hadith_Inline_Translation_Font_Size, Set_Hadith_Inline_Translation_Font_Size] = useState(initial.Hadith_Inline_Translation_Font_Size);
-  const [Hadith_Inline_Transliteration_Font_Size, Set_Hadith_Inline_Transliteration_Font_Size] = useState(initial.Hadith_Inline_Transliteration_Font_Size);
-
-  // Dua Settings
-  const [Show_Dua_Translation, Set_Show_Dua_Translation] = useState(initial.Show_Dua_Translation);
-  const [Show_Dua_Transliteration, Set_Show_Dua_Transliteration] = useState(initial.Show_Dua_Transliteration);
-  const [Show_Dua_Inline_Translation, Set_Show_Dua_Inline_Translation] = useState(initial.Show_Dua_Inline_Translation);
-  const [Show_Dua_Inline_Transliteration, Set_Show_Dua_Inline_Transliteration] = useState(initial.Show_Dua_Inline_Transliteration);
-  const [Show_Dua_Hover_Translation, Set_Show_Dua_Hover_Translation] = useState(initial.Show_Dua_Hover_Translation);
-  const [Show_Dua_Hover_Transliteration, Set_Show_Dua_Hover_Transliteration] = useState(initial.Show_Dua_Hover_Transliteration);
-  const [Dua_Arabic_Font_Size, Set_Dua_Arabic_Font_Size] = useState(initial.Dua_Arabic_Font_Size);
-  const [Dua_Translation_Font_Size, Set_Dua_Translation_Font_Size] = useState(initial.Dua_Translation_Font_Size);
-  const [Dua_Transliteration_Font_Size, Set_Dua_Transliteration_Font_Size] = useState(initial.Dua_Transliteration_Font_Size);
-  const [Dua_Inline_Translation_Font_Size, Set_Dua_Inline_Translation_Font_Size] = useState(initial.Dua_Inline_Translation_Font_Size);
-  const [Dua_Inline_Transliteration_Font_Size, Set_Dua_Inline_Transliteration_Font_Size] = useState(initial.Dua_Inline_Transliteration_Font_Size);
-
-  // Transliteration Settings
-  const [Transliteration_Size, Set_Transliteration_Size] = useState(initial.Transliteration_Size);
-  const [Selected_Ayah_Transliterator, Set_Selected_Ayah_Transliterator] = useState<Transliterator_Type>(initial.Selected_Ayah_Transliterator);
-
-  // Surah Info
-  const [Surah_Info_Provider, Set_Surah_Info_Provider] = useState(initial.Surah_Info_Provider);
-  const [Surah_Info_Text_Size, Set_Surah_Info_Text_Size] = useState(initial.Surah_Info_Text_Size);
-
-  // Tafsir Settings
-  const [Tafsir_Provider, Set_Tafsir_Provider] = useState(initial.Tafsir_Provider);
-  const [Tafsir_Text_Size, Set_Tafsir_Text_Size] = useState(initial.Tafsir_Text_Size);
-
-  const [Reading_Idle_Timeout, Set_Reading_Idle_Timeout] = useState(initial.Reading_Idle_Timeout);
-  const [Reading_Save_Interval, Set_Reading_Save_Interval] = useState(initial.Reading_Save_Interval);
-  const [Reading_Tracking_Enabled, Set_Reading_Tracking_Enabled] = useState(initial.Reading_Tracking_Enabled);
-
-  const [Hide_Ayaat, Set_Hide_Ayaat] = useState(initial.Hide_Ayaat);
-  const [Hide_Verse_Markers, Set_Hide_Ayah_Markers] = useState(initial.Hide_Verse_Markers);
-  const [Record_Audio_Enabled, Set_Record_Audio_Enabled] = useState(initial.Record_Audio_Enabled);
-
-  /* ---------------------------------------------------------------------- */
-  /* Hifz (Memorization) progress                                            */
-  /* ---------------------------------------------------------------------- */
-  const [Completed_Kalimaat, Set_Completed_Kalimaat] = useState<Set<string>>(new Set());
-
-  // Load from localStorage on mount
-  useEffect(() => {
-    const stored = localStorage.getItem("hifz_progress");
-    if (stored) {
-      try {
-        const arr = JSON.parse(stored);
-        Set_Completed_Kalimaat(new Set(arr));
-      } catch (e) {
-        console.error("Failed to parse hifz_progress", e);
-      }
-    }
-  }, []);
-
-  // Save to localStorage whenever Completed_Kalimaat changes
-  useEffect(() => {
-    const arr = Array.from(Completed_Kalimaat);
-    localStorage.setItem("hifz_progress", JSON.stringify(arr));
-  }, [Completed_Kalimaat]);
-
-  const Mark_Kalimah_Completed = useCallback((SurahId: number, Ayah: number, Kalimah_Index: number) => {
-    const key = `${SurahId}:${Ayah}:${Kalimah_Index}`;
-    Set_Completed_Kalimaat((prev) => new Set(prev).add(key));
-  }, []);
-
-  const Unmark_Kalimah_Completed = useCallback((SurahId: number, Ayah: number, Kalimah_Index: number) => {
-    const key = `${SurahId}:${Ayah}:${Kalimah_Index}`;
-    Set_Completed_Kalimaat((prev) => {
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-  }, []);
-
-  const Is_Kalimah_Completed = useCallback(
-    (SurahId: number, Ayah: number, Kalimah_Index: number) =>
-      Completed_Kalimaat.has(`${SurahId}:${Ayah}:${Kalimah_Index}`),
-    [Completed_Kalimaat]
-  );
-
-  const Is_Ayah_Completed = useCallback(
-    (SurahId: number, Ayah: number, Total_Kalimaat: number) => {
-      // Total_Kalimaat includes the Ayah marker; ignore the last Kalimah (Ayah marker)
-      for (let i = 0; i < Total_Kalimaat - 1; i++) {
-        if (!Is_Kalimah_Completed(SurahId, Ayah, i)) return false;
-      }
-      return true;
-    },
-    [Is_Kalimah_Completed]
-  );
-
-  const Reset_Kalimah = useCallback((SurahId: number, Ayah: number, Kalimah_Index: number) => {
-    const key = `${SurahId}:${Ayah}:${Kalimah_Index}`;
-    Set_Completed_Kalimaat((prev) => {
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-  }, []);
-
-  const Reset_Ayah = useCallback((SurahId: number, Ayah: number) => {
-    Set_Completed_Kalimaat((prev) => {
-      const next = new Set(prev);
-      const prefix = `${SurahId}:${Ayah}:`;
-      for (const key of next) {
-        if (key.startsWith(prefix)) next.delete(key);
-      }
-      return next;
-    });
-  }, []);
-
-  const Reset_Surah = useCallback((SurahId: number) => {
-    Set_Completed_Kalimaat((prev) => {
-      const next = new Set(prev);
-      const prefix = `${SurahId}:`;
-      for (const key of next) {
-        if (key.startsWith(prefix)) next.delete(key);
-      }
-      return next;
-    });
-  }, []);
-
-  const Reset_All = useCallback(() => {
-    Set_Completed_Kalimaat(new Set());
-  }, []);
-
-  const Hifz: Hifz_Progress = useMemo(
-    () => ({
-      Completed_Kalimaat,
-      Mark_Kalimah_Completed,
-      Unmark_Kalimah_Completed,
-      Is_Kalimah_Completed,
-      Is_Ayah_Completed,
-      Reset_Kalimah,
-      Reset_Ayah,
-      Reset_Surah,
-      Reset_All,
-    }),
-    [
-      Completed_Kalimaat, Mark_Kalimah_Completed, Unmark_Kalimah_Completed,
-      Is_Kalimah_Completed, Is_Ayah_Completed, Reset_Kalimah, Reset_Ayah, Reset_Surah, Reset_All,
-    ]
-  );
-
-  /* ---------------------------------------------------------------------- */
-  /* Persist Quran-instellingen                                              */
-  /* ---------------------------------------------------------------------- */
-  const Persisted: Persisted_Settings = {
-    Current_Language, layout, Quran_Font, fontSize, Translation_Font_Size,
-    Prayer_Calculation_Method, Prayer_School, Prayer_Latitude_Method, Prayer_Time_Format,
-    Prayer_Auto_Location,
-    prayerSavedLocationCity: Prayer_Saved_Location?.city || "",
-    prayerSavedLocationCountry: Prayer_Saved_Location?.country || "",
-    prayerSavedLocationLat: Prayer_Saved_Location?.lat || 0,
-    prayerSavedLocationLng: Prayer_Saved_Location?.lng || 0,
-    Hover_Translation, Hover_Translation_Size,
-    Hover_Transliteration, Hover_Transliteration_Size,
-    Hover_Recitation,
-    Inline_Translation, Inline_Translation_Size,
-    Inline_Transliteration, Inline_Transliteration_Size,
-    Ayah_Translation, Auto_Scroll_During_Playback, Show_Arabic_Text,
-    Selected_Reciter, Selected_Translator,
-    Show_Hadith_Translation, Show_Hadith_Transliteration,
-    Show_Hadith_Inline_Translation, Show_Hadith_Inline_Transliteration,
-    Show_Hadith_Hover_Translation, Show_Hadith_Hover_Transliteration,
-    Selected_Hadith_Translation_Edition, Selected_Hadith_Transliteration_Edition,
-    Selected_Hadith_Inline_Translation_Edition, Selected_Hadith_Inline_Transliteration_Edition,
-    Selected_Hadith_Hover_Translation_Edition, Selected_Hadith_Hover_Transliteration_Edition,
-    Hadith_Arabic_Font_Size, Hadith_Translation_Font_Size, Hadith_Transliteration_Font_Size,
-    Hadith_Inline_Translation_Font_Size, Hadith_Inline_Transliteration_Font_Size,
-    Show_Dua_Translation, Show_Dua_Transliteration,
-    Show_Dua_Inline_Translation, Show_Dua_Inline_Transliteration,
-    Show_Dua_Hover_Translation, Show_Dua_Hover_Transliteration,
-    Dua_Arabic_Font_Size, Dua_Translation_Font_Size, Dua_Transliteration_Font_Size,
-    Dua_Inline_Translation_Font_Size, Dua_Inline_Transliteration_Font_Size,
-    Transliteration_Size, Selected_Ayah_Transliterator,
-    Surah_Info_Provider, Surah_Info_Text_Size,
-    Tafsir_Provider, Tafsir_Text_Size,
-    Reading_Idle_Timeout, Reading_Save_Interval, Reading_Tracking_Enabled,
-    Hide_Ayaat, Hide_Verse_Markers, Record_Audio_Enabled,
-  };
-
-  // Eén serialized dependency i.p.v. een lijst van 70+ losse deps
-  const Persisted_Json = JSON.stringify(Persisted);
-  useEffect(() => {
-    Save_Settings(JSON.parse(Persisted_Json));
-  }, [Persisted_Json]);
-
-  /* ---------------------------------------------------------------------- */
   /* Context value                                                           */
   /* ---------------------------------------------------------------------- */
-  const Quran_Value: Quran_Context_Type = {
-    Is_Search_Sidebar_Open, Set_Search_Sidebar_Open,
-    Is_Quran_Nav_Sidebar_Open, Set_Quran_Nav_Sidebar_Open,
-    layout, Set_Layout,
-    Current_Language, Set_Current_Language,
-    Quran_Font, Set_Quran_Font,
-    fontSize, Set_Font_Size,
-    Translation_Font_Size, Set_Translation_Font_Size,
-    Reading_Idle_Timeout, Set_Reading_Idle_Timeout,
-    Reading_Save_Interval, Set_Reading_Save_Interval,
-    Reading_Tracking_Enabled, Set_Reading_Tracking_Enabled,
-    Prayer_Calculation_Method, Set_Prayer_Calculation_Method,
-    Prayer_School, Set_Prayer_School,
-    Prayer_Latitude_Method, Set_Prayer_Latitude_Method,
-    Prayer_Time_Format, Set_Prayer_Time_Format,
-    Prayer_Auto_Location, Set_Prayer_Auto_Location,
-    Prayer_Saved_Location, Set_Prayer_Saved_Location,
-    Hover_Translation, Set_Hover_Translation,
-    Hover_Translation_Size, Set_Hover_Translation_Size,
-    Hover_Transliteration, Set_Hover_Transliteration,
-    Hover_Transliteration_Size, Set_Hover_Transliteration_Size,
-    Hover_Recitation, Set_Hover_Recitation,
-    Inline_Translation, Set_Inline_Translation,
-    Inline_Translation_Size, Set_Inline_Translation_Size,
-    Inline_Transliteration, Set_Inline_Transliteration,
-    Inline_Transliteration_Size, Set_Inline_Transliteration_Size,
-    Ayah_Translation, Set_Ayah_Translation,
-    Auto_Scroll_During_Playback, Set_Auto_Scroll_During_Playback,
-    Selected_Translations, Set_Selected_Translations,
-    Show_Arabic_Text, Set_Show_Arabic_Text,
-    Selected_Reciter, Set_Selected_Reciter,
-    Selected_Translator, Set_Selected_Translator,
-    Available_Translations, Set_Available_Translations,
-    Active_Translation_IDs, Set_Active_Translation_IDs,
-    Toggle_Translation,
-    Show_Hadith_Translation, Set_Show_Hadith_Translation,
-    Show_Hadith_Transliteration, Set_Show_Hadith_Transliteration,
-    Show_Hadith_Inline_Translation, Set_Show_Hadith_Inline_Translation,
-    Show_Hadith_Inline_Transliteration, Set_Show_Hadith_Inline_Transliteration,
-    Show_Hadith_Hover_Translation, Set_Show_Hadith_Hover_Translation,
-    Show_Hadith_Hover_Transliteration, Set_Show_Hadith_Hover_Transliteration,
-    Selected_Hadith_Translation_Edition, Set_Selected_Hadith_Translation_Edition,
-    Selected_Hadith_Transliteration_Edition, Set_Selected_Hadith_Transliteration_Edition,
-    Selected_Hadith_Inline_Translation_Edition, Set_Selected_Hadith_Inline_Translation_Edition,
-    Selected_Hadith_Inline_Transliteration_Edition, Set_Selected_Hadith_Inline_Transliteration_Edition,
-    Selected_Hadith_Hover_Translation_Edition, Set_Selected_Hadith_Hover_Translation_Edition,
-    Selected_Hadith_Hover_Transliteration_Edition, Set_Selected_Hadith_Hover_Transliteration_Edition,
-    Hadith_Arabic_Font_Size, Set_Hadith_Arabic_Font_Size,
-    Hadith_Translation_Font_Size, Set_Hadith_Translation_Font_Size,
-    Hadith_Transliteration_Font_Size, Set_Hadith_Transliteration_Font_Size,
-    Hadith_Inline_Translation_Font_Size, Set_Hadith_Inline_Translation_Font_Size,
-    Hadith_Inline_Transliteration_Font_Size, Set_Hadith_Inline_Transliteration_Font_Size,
-    Show_Dua_Translation, Set_Show_Dua_Translation,
-    Show_Dua_Transliteration, Set_Show_Dua_Transliteration,
-    Show_Dua_Inline_Translation, Set_Show_Dua_Inline_Translation,
-    Show_Dua_Inline_Transliteration, Set_Show_Dua_Inline_Transliteration,
-    Show_Dua_Hover_Translation, Set_Show_Dua_Hover_Translation,
-    Show_Dua_Hover_Transliteration, Set_Show_Dua_Hover_Transliteration,
-    Dua_Arabic_Font_Size, Set_Dua_Arabic_Font_Size,
-    Dua_Translation_Font_Size, Set_Dua_Translation_Font_Size,
-    Dua_Transliteration_Font_Size, Set_Dua_Transliteration_Font_Size,
-    Dua_Inline_Translation_Font_Size, Set_Dua_Inline_Translation_Font_Size,
-    Dua_Inline_Transliteration_Font_Size, Set_Dua_Inline_Transliteration_Font_Size,
-    Transliteration_Size, Set_Transliteration_Size,
-    Selected_Ayah_Transliterator, Set_Selected_Ayah_Transliterator,
-    Surah_Info_Provider, Set_Surah_Info_Provider,
-    Surah_Info_Text_Size, Set_Surah_Info_Text_Size,
-    Tafsir_Provider, Set_Tafsir_Provider,
-    Tafsir_Text_Size, Set_Tafsir_Text_Size,
-    Hide_Ayaat, Set_Hide_Ayaat,
-    Hide_Verse_Markers, Set_Hide_Ayah_Markers,
-    Record_Audio_Enabled, Set_Record_Audio_Enabled,
-    Hifz,
-  };
 
   return (
     <AppContext.Provider
       value={{
-        // Taal-app state
+        // App state
         ...state,
         Available_Learning_Languages,
         Active_Languages,
         Inactive_Languages,
 
-        // Quran-app state
-        ...Quran_Value,
+        Prayer_Calculation_Method, Set_Prayer_Calculation_Method,
+        Prayer_School, Set_Prayer_School,
+        Prayer_Latitude_Method, Set_Prayer_Latitude_Method,
+        Prayer_Time_Format, Set_Prayer_Time_Format,
+        Prayer_Auto_Location, Set_Prayer_Auto_Location,
+        Prayer_Saved_Location, Set_Prayer_Saved_Location,
 
-        // Gedeeld
+        // Reading Progress en Audio-voorkeuren (App Storage)
+        Set_Reading_Progress,
+        Set_Selected_Reciter,
+        Set_Audio_Playback_Speed,
+        Set_Audio_Repeat_Mode,
+
+        // Tijdelijke UI-state
         Is_Settings_Sidebar_Open,
         Set_Settings_Sidebar_Open,
 
-        // Taal-app acties
+        // App acties
         Select_Mode, Set_Select_Mode,
         selected, Set_Selected,
         login, signup, logout, Set_Interface_Language, Set_Selected_Concept,
         Set_Learning_Language, Complete_Introduction, Add_Course, Set_Active_Course,
-        Get_Review, Record_Review, Remove_Course,
+        Remove_Course,
         Add_Recall_Item, Remove_Recall_Item,
         Set_Browse_Path, Push_Browse, Pop_Browse, Reset_Browse,
         Set_Active_Recall, Set_Recall_Return_Path,
@@ -1213,4 +607,842 @@ export function App_Provider({ children }: { children: ReactNode }) {
       {children}
     </AppContext.Provider>
   );
+}
+
+export function App_Provider({ children }: { children: ReactNode }) {
+  return (
+    <App_Provider_Content>
+      <Auth_Provider>
+        <Audio_Provider>{children}</Audio_Provider>
+      </Auth_Provider>
+    </App_Provider_Content>
+  );
+}
+
+/* ============================================================================
+   AUTH — Auth Provider is in dit bestand gecentraliseerd.
+   Authenticatiegegevens blijven door Supabase/Auth beheerd; wachtwoorden komen
+   nooit in de centrale App Storage terecht.
+   ========================================================================== */
+
+interface Auth_Context_Type {
+  User: User | null;
+  session: Session | null;
+  Is_Loading_Corpus_Data: boolean;
+  Sign_In: (Email_Address_Input: string, Password_Val: string) => Promise<{ error: Error | null }>;
+  Sign_Up: (
+    Email_Address_Input: string,
+    Password_Val: string,
+    Display_Name: string,
+    extra?: { User_Name?: string; first_name?: string; last_name?: string }
+  ) => Promise<{ error: Error | null; Needs_Email_Confirmation?: boolean }>;
+  Sign_Out: () => Promise<void>;
+  Sign_In_As_Dummy: () => Promise<{ error: Error | null }>;
+}
+
+const Dummy_User_Key = "dummy-auth-User";
+const Local_Signup_User_Key = "local-signup-User";
+const Local_Password_Prefix = "local-auth-Password_Val:";
+
+async function Digest_Local_Password(Email_Address_Input: string, Password_Val: string): Promise<string> {
+  const input = `${Email_Address_Input.toLowerCase()}::${Password_Val}`;
+  const bytes = new TextEncoder().encode(input);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const Auth_Context = createContext<Auth_Context_Type | undefined>(undefined);
+
+export function Auth_Provider({ children }: { children: ReactNode }) {
+  const [User, Set_User] = useState<User | null>(null);
+  const [session, Set_Session] = useState<Session | null>(null);
+  const [Is_Loading_Corpus_Data, Set_Is_Loading] = useState(true);
+
+  const Restore_Local_User = useCallback((): User | null => {
+    try {
+      const Raw_Storage_Data = localStorage.getItem(Local_Signup_User_Key) || localStorage.getItem(Dummy_User_Key);
+      if (!Raw_Storage_Data) return null;
+      return JSON.parse(Raw_Storage_Data) as User;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!Is_Supabase_Configured) {
+      Set_User(Restore_Local_User());
+      Set_Session(null);
+      Set_Is_Loading(false);
+      return;
+    }
+
+    let Mounted = true;
+    const Release_Loading = window.setTimeout(() => {
+      if (Mounted) {
+        Set_User((current) => current ?? Restore_Local_User());
+        Set_Is_Loading(false);
+      }
+    }, 2500);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!Mounted) return;
+      Set_Session(nextSession);
+      if (nextSession?.user) {
+        try {
+          localStorage.removeItem(Dummy_User_Key);
+          localStorage.removeItem(Local_Signup_User_Key);
+        } catch { /* ignore storage failures */ }
+        Set_User(nextSession.user);
+      } else {
+        Set_User(Restore_Local_User());
+      }
+      Set_Is_Loading(false);
+    });
+
+    void supabase.auth.getSession().then(({ data: { session: restoredSession } }) => {
+      if (!Mounted) return;
+      Set_Session(restoredSession);
+      Set_User(restoredSession?.user ?? Restore_Local_User());
+      Set_Is_Loading(false);
+    }).catch(() => {
+      if (!Mounted) return;
+      Set_User(Restore_Local_User());
+      Set_Session(null);
+      Set_Is_Loading(false);
+    }).finally(() => window.clearTimeout(Release_Loading));
+
+    return () => {
+      Mounted = false;
+      window.clearTimeout(Release_Loading);
+      subscription.unsubscribe();
+    };
+  }, [Restore_Local_User]);
+
+  const Sign_In_As_Dummy = useCallback(async () => {
+    const dummy = {
+      id: "dummy-User-0000",
+      email: "guest@local.app",
+      user_metadata: { display_name: "Guest" },
+      app_metadata: { provider: "dummy" },
+      aud: "authenticated",
+      created_at: new Date().toISOString(),
+    } as unknown as User;
+    try {
+      localStorage.removeItem(Local_Signup_User_Key);
+      localStorage.setItem(Dummy_User_Key, JSON.stringify(dummy));
+    } catch { /* ignore storage failures */ }
+    Set_User(dummy);
+    Set_Session(null);
+    return { error: null };
+  }, []);
+
+  const Sign_In = useCallback(async (Email_Address_Input: string, Password_Val: string) => {
+    try {
+      if (!Is_Supabase_Configured) {
+        const Raw_Storage_Data = localStorage.getItem(Local_Signup_User_Key);
+        const Saved_Password = localStorage.getItem(`${Local_Password_Prefix}${Email_Address_Input.toLowerCase()}`);
+        const Attempted_Password = await Digest_Local_Password(Email_Address_Input, Password_Val);
+        if (!Raw_Storage_Data || Saved_Password !== Attempted_Password) {
+          throw new Error("Invalid login credentials");
+        }
+        const Local_User = JSON.parse(Raw_Storage_Data) as User;
+        Set_Session(null);
+        Set_User(Local_User);
+        return { error: null };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: Email_Address_Input,
+        password: Password_Val,
+      });
+      if (error) throw error;
+      try {
+        localStorage.removeItem(Dummy_User_Key);
+        localStorage.removeItem(Local_Signup_User_Key);
+      } catch { /* ignore storage failures */ }
+      Set_Session(data.session);
+      Set_User(data.user);
+      return { error: null };
+    } catch (error) {
+      return { error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  }, []);
+
+  const Sign_Up = useCallback(async (
+    Email_Address_Input: string,
+    Password_Val: string,
+    Display_Name: string,
+    extra?: { User_Name?: string; first_name?: string; last_name?: string }
+  ) => {
+    try {
+      if (!Is_Supabase_Configured) {
+        const Local_User = {
+          id: `local-${crypto.randomUUID?.() ?? Date.now()}`,
+          email: Email_Address_Input,
+          user_metadata: {
+            display_name: Display_Name || [extra?.first_name, extra?.last_name].filter(Boolean).join(" "),
+            User_Name: extra?.User_Name,
+            first_name: extra?.first_name,
+            last_name: extra?.last_name,
+          },
+          app_metadata: { provider: "local" },
+          aud: "authenticated",
+          created_at: new Date().toISOString(),
+        } as unknown as User;
+        localStorage.setItem(Local_Signup_User_Key, JSON.stringify(Local_User));
+        localStorage.setItem(
+          `${Local_Password_Prefix}${Email_Address_Input.toLowerCase()}`,
+          await Digest_Local_Password(Email_Address_Input, Password_Val)
+        );
+        Set_Session(null);
+        Set_User(Local_User);
+        return { error: null, Needs_Email_Confirmation: false };
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email: Email_Address_Input,
+        password: Password_Val,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            display_name: Display_Name || [extra?.first_name, extra?.last_name].filter(Boolean).join(" "),
+            User_Name: extra?.User_Name,
+            first_name: extra?.first_name,
+            last_name: extra?.last_name,
+          },
+        },
+      });
+      if (error) throw error;
+
+      if (data.session) {
+        try {
+          localStorage.removeItem(Dummy_User_Key);
+          localStorage.removeItem(Local_Signup_User_Key);
+        } catch { /* ignore storage failures */ }
+        Set_Session(data.session);
+        Set_User(data.user);
+        return { error: null, Needs_Email_Confirmation: false };
+      }
+
+      if (data.user) {
+        try {
+          localStorage.removeItem(Dummy_User_Key);
+          localStorage.setItem(Local_Signup_User_Key, JSON.stringify(data.user));
+        } catch { /* ignore storage failures */ }
+        Set_Session(null);
+        Set_User(data.user);
+        return { error: null, Needs_Email_Confirmation: true };
+      }
+
+      return { error: new Error("Sign-up completed without returning a user") };
+    } catch (error) {
+      return { error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  }, []);
+
+  const Sign_Out = useCallback(async () => {
+    try {
+      localStorage.removeItem(Dummy_User_Key);
+      localStorage.removeItem(Local_Signup_User_Key);
+      Object.keys(localStorage).forEach((key) => {
+        if (key.startsWith(Local_Password_Prefix)) localStorage.removeItem(key);
+      });
+    } catch { /* ignore storage failures */ }
+    if (Is_Supabase_Configured) {
+      const { error } = await supabase.auth.signOut();
+      if (error) console.error("error signing out:", error);
+    }
+    Set_User(null);
+    Set_Session(null);
+  }, []);
+
+  const value = useMemo(() => ({
+    User, session, Is_Loading_Corpus_Data, Sign_In, Sign_Up, Sign_Out, Sign_In_As_Dummy,
+  }), [User, session, Is_Loading_Corpus_Data, Sign_In, Sign_Up, Sign_Out, Sign_In_As_Dummy]);
+
+  return <Auth_Context.Provider value={value}>{children}</Auth_Context.Provider>;
+}
+
+function Use_Auth_State() {
+  const context = useContext(Auth_Context);
+  if (!context) throw new Error("Use_App must be used within App_Provider (Auth_Provider)");
+  return context;
+}
+
+
+/* ============================================================================
+   AUDIO — Audio Provider is gecentraliseerd in dit App-bestand.
+   De persistente audiovoorkeuren (reciter/snelheid/herhaling) staan in App Storage.
+   ========================================================================== */
+
+type Playback_Mode_Type = 'Surah' | 'page' | 'Ayah';
+
+interface Clip {
+  Surah_ID: number;
+  Start_Milliseconds: number;
+  End_Milliseconds: number;
+}
+
+interface Audio_Context_Type {
+  Is_Playing: boolean;
+  Is_Loading_Corpus_Data: boolean;
+  Current_Surah: number | null;
+  Current_Page: number | null;
+  Current_Ayah: { Surah_ID: number; Ayah_ID: number } | null;
+  currentTime: number;
+  Duration: number;
+  Render_Progress: number;
+  Playback_Mode: Playback_Mode_Type;
+  Active_Ayah: number | null;
+  Active_Kalimah: number | null;
+  Play_Full_Surah: (Surah_Number: number) => void;
+  Play_Page: (Page_Number: number) => void;
+  Play_Ayah_Audio: (Surah_ID: number, Ayah_ID: number) => void;
+  Toggle_Play_Pause: () => void;
+  stop: () => void;
+  seekTo: (Render_Progress: number) => void;
+  setVolume: (Volume: number) => void;
+  Repeat_Mode: 'none' | 'Surah' | 'page' | 'Ayah';
+  Set_Repeat_Mode: (Mode: 'none' | 'Surah' | 'page' | 'Ayah') => void;
+  Playback_Speed: number;
+  Set_Playback_Speed: (Speed: number) => void;
+}
+
+const App_Audio_Context = createContext<Audio_Context_Type | undefined>(undefined);
+
+// ============================================================================
+// Network Fetch Client Handlers
+// ============================================================================
+async function Fetch_Quran_Corpus_From_Backend() {
+  const response = await fetch("https://humble-lamp-v6xj65jprx7xc6pqv-8081.app.github.dev/api/Quran-Corpus");
+  if (!response.ok) throw new Error("Failed to stream Quran Corpus database over the network");
+  return response.json();
+}
+
+// ============================================================================
+// In-Memory Parsing & Range Helpers
+// ============================================================================
+function Parse_Range(r: string): { start: number; end: number } {
+  const [start, end] = r.split("-").map(Number);
+  return { start, end };
+}
+
+function Parse_Client_Page_Segments(Page_Map_Entry: string | undefined): Array<{ Surah: number; Start_Ayah: number; End_Surah: number; End_Ayah: number }> | null {
+  if (!Page_Map_Entry) return null;
+  const Segments = Page_Map_Entry.split('|');
+  const result: Array<{ Surah: number; Start_Ayah: number; End_Surah: number; End_Ayah: number }> = [];
+  
+  for (const Segment of Segments) {
+    const [start, end] = Segment.split('-');
+    if (!start || !end) continue;
+    
+    const [Start_Surah_Ayah] = start.split('.');
+    const [Start_Surah, Start_Ayah] = Start_Surah_Ayah.split(':').map(Number);
+    
+    const [End_Surah_Ayah] = end.split('.');
+    const [End_Surah, End_Ayah] = End_Surah_Ayah.split(':').map(Number);
+    
+    result.push({
+      Surah: Start_Surah,
+      Start_Ayah,
+      End_Surah,
+      End_Ayah
+    });
+  }
+  return result.length > 0 ? result : null;
+}
+
+function Ayah_MS_Range(data: string[][], Ayah_Index_1: number): { start: number; end: number } | null {
+  const Kalimaat = data[Ayah_Index_1 - 1];
+  if (!Kalimaat || Kalimaat.length === 0) return null;
+  const { start } = Parse_Range(Kalimaat[0]);
+  const { end } = Parse_Range(Kalimaat[Kalimaat.length - 1]);
+  return { start, end };
+}
+
+export function Audio_Provider({ children }: { children: ReactNode }) {
+  const {
+    Selected_Reciter,
+    Audio_Playback_Speed: Playback_Speed,
+    Set_Audio_Playback_Speed: Set_Playback_Speed,
+    Audio_Repeat_Mode: Repeat_Mode,
+    Set_Audio_Repeat_Mode: Set_Repeat_Mode,
+  } = Use_App_State();
+
+  // 🌟 Centralized React Query database pipeline
+  const { data: Corpus } = useQuery<any>({
+    queryKey: ["Quran_Corpus_Backend"],
+    queryFn: Fetch_Quran_Corpus_From_Backend,
+    staleTime: 1000 * 60 * 30, // 30 Minutes client cache validity
+  });
+
+  const [Is_Playing, Set_Is_Playing] = useState(false);
+  const [Is_Loading_Corpus_Data, Set_Is_Loading] = useState(false);
+  const [Current_Surah, Set_Current_Surah] = useState<number | null>(null);
+  const [Current_Page, Set_Current_Page] = useState<number | null>(null);
+  const [Current_Ayah, Set_Current_Ayah] = useState<{ Surah_ID: number; Ayah_ID: number } | null>(null);
+  const [currentTime, Set_Current_Time] = useState(0);
+  const [Duration, Set_Duration] = useState(0);
+  const [Render_Progress, Set_Render_Progress] = useState(0);
+  const [Playback_Mode, Set_Playback_Mode] = useState<Playback_Mode_Type>('Surah');
+  const [Active_Ayah, Set_Active_Ayah] = useState<number | null>(null);
+  const [Active_Kalimah, Set_Active_Kalimah] = useState<number | null>(null);
+
+  const Audio_Reference = useRef<HTMLAudioElement | null>(null);
+  const Playback_Mode_Reference = useRef<Playback_Mode_Type>('Surah');
+
+  const Timestamps_Reference = useRef<Array<{ Ayah: number; Kalimah: number; start: number; end: number }> | null>(null);
+  const Loaded_Surah_For_Timestamps_Reference = useRef<number | null>(null);
+  const Ayah_Timestamps_Reference = useRef<string[] | null>(null);
+
+  const Clip_Queue_Reference = useRef<Clip[]>([]);
+  const Clip_Index_Reference = useRef<number>(0);
+  const Stop_At_Ms_Reference = useRef<number | null>(null);
+  const Pending_Seek_Ms_Ref = useRef<number | null>(null);
+  const Advance_Or_Finish_Reference = useRef<() => void>(() => undefined);
+
+  // ── Compute dynamic asset parameters directly from in-memory cache metadata ──
+  const Get_Audio_File_URL = useCallback((Surah_ID: number, Reciter: string) => {
+    return `https://everyayah.com/data/${Reciter}/${String(Surah_ID).padStart(3, '0')}.mp3`;
+  }, []);
+
+  const Get_Timestamps_From_Cache = useCallback((Surah_ID: number, Reciter: string) => {
+    if (!Corpus?.audioTimestamps?.[Reciter]?.[Surah_ID]) return null;
+    return Corpus.audioTimestamps[Reciter][Surah_ID] as string[][];
+  }, [Corpus]);
+
+  // ── Load flattened Kalimah timestamps for a Surah's full audio file ───────────
+  const Load_Timestamps_For_Surah = useCallback((Surah_ID: number) => {
+    Loaded_Surah_For_Timestamps_Reference.current = Surah_ID;
+    const data = Get_Timestamps_From_Cache(Surah_ID, Selected_Reciter);
+    
+    if (Loaded_Surah_For_Timestamps_Reference.current !== Surah_ID) return;
+    if (data) {
+      const flat: Array<{ Ayah: number; Kalimah: number; start: number; end: number }> = [];
+      for (let v = 0; v < data.length; v++) {
+        const Kalimaat = data[v];
+        for (let w = 0; w < Kalimaat.length; w++) {
+          const { start, end } = Parse_Range(Kalimaat[w]);
+          flat.push({ Ayah: v + 1, Kalimah: w, start, end });
+        }
+      }
+      Timestamps_Reference.current = flat;
+    } else {
+      Timestamps_Reference.current = null;
+    }
+  }, [Selected_Reciter, Get_Timestamps_From_Cache]);
+
+  // ── Main audio element setup ────────────────────────────────────────────────
+  useEffect(() => {
+    Audio_Reference.current = new Audio();
+    Audio_Reference.current.preload = 'auto';
+
+    const audio = Audio_Reference.current;
+
+    const Handle_Time_Update = () => {
+      const ct = audio.currentTime;
+      Set_Current_Time(ct);
+      if (audio.duration) {
+        Set_Render_Progress((ct / audio.duration) * 100);
+      }
+
+      const ms = ct * 1000;
+
+      if (Stop_At_Ms_Reference.current != null && ms >= Stop_At_Ms_Reference.current) {
+        Advance_Or_Finish_Reference.current();
+        return;
+      }
+
+      const Mode = Playback_Mode_Reference.current;
+      if (Mode === 'Surah' || Mode === 'page') {
+        const ts = Timestamps_Reference.current;
+        if (ts && ts.length > 0) {
+          let Found_Ayah: number | null = null;
+          let Found_Kalimah: number | null = null;
+          for (let i = 0; i < ts.length; i++) {
+            const item = ts[i];
+            if (ms >= item.start && ms < item.end) {
+              Found_Ayah = item.Ayah;
+              Found_Kalimah = item.Kalimah;
+              break;
+            }
+          }
+          Set_Active_Ayah(Found_Ayah);
+          Set_Active_Kalimah(Found_Kalimah);
+        }
+      } else if (Mode === 'Ayah') {
+        const ts = Ayah_Timestamps_Reference.current;
+        if (ts && ts.length > 0) {
+          let Found_Kalimah: number | null = null;
+          for (let i = 0; i < ts.length; i++) {
+            const { start, end } = Parse_Range(ts[i]);
+            if (ms >= start && ms < end) {
+              Found_Kalimah = i;
+              break;
+            }
+          }
+          Set_Active_Kalimah(Found_Kalimah);
+        }
+      } else {
+        Set_Active_Ayah(null);
+        Set_Active_Kalimah(null);
+      }
+    };
+
+    const Handle_Loaded_Metadata = () => {
+      if (Pending_Seek_Ms_Ref.current != null) {
+        audio.currentTime = Pending_Seek_Ms_Ref.current / 1000;
+        Pending_Seek_Ms_Ref.current = null;
+      }
+      Set_Duration(audio.duration);
+      Set_Is_Loading(false);
+    };
+
+    const Handle_Error = (e: Event) => {
+      console.error('Audio error:', e);
+      Set_Is_Loading(false);
+    };
+
+    audio.addEventListener('timeupdate', Handle_Time_Update);
+    audio.addEventListener('loadedmetadata', Handle_Loaded_Metadata);
+    audio.addEventListener('error', Handle_Error);
+
+    return () => {
+      audio.removeEventListener('timeupdate', Handle_Time_Update);
+      audio.removeEventListener('loadedmetadata', Handle_Loaded_Metadata);
+      audio.removeEventListener('error', Handle_Error);
+      audio.pause();
+      audio.src = '';
+    };
+  }, []);
+
+  // ── Load a Surah's audio file (Raw_Storage_Data, whole file, no clip bounds) ────────────
+  const Load_And_Play = useCallback((Surah_ID: number, seekMs?: number, stopMs?: number) => {
+    const audio = Audio_Reference.current;
+    if (!audio) return;
+    Set_Is_Loading(true);
+    Set_Active_Ayah(null);
+    Set_Active_Kalimah(null);
+    Stop_At_Ms_Reference.current = stopMs ?? null;
+    Pending_Seek_Ms_Ref.current = seekMs ?? null;
+
+    const url = Get_Audio_File_URL(Surah_ID, Selected_Reciter);
+    audio.src = url;
+    audio.playbackRate = Playback_Speed;
+    
+    try {
+      audio.play().then(() => {
+        Set_Is_Playing(true);
+      }).catch((error) => {
+        console.error('Audio playback initialization failed:', error);
+        Set_Is_Loading(false);
+      });
+    } catch (error) {
+      console.error('Audio asset injection exception:', error);
+      Set_Is_Loading(false);
+    }
+  }, [Selected_Reciter, Playback_Speed, Get_Audio_File_URL]);
+
+  // ── Advance to next clip in queue, or finish (handles repeat) ──────────────
+  const Advance_Or_Finish = useCallback(() => {
+    const audio = Audio_Reference.current;
+    if (!audio) return;
+
+    const queue = Clip_Queue_Reference.current;
+    const Next_Index = Clip_Index_Reference.current + 1;
+
+    if (queue.length > 0 && Next_Index < queue.length) {
+      Clip_Index_Reference.current = Next_Index;
+      const clip = queue[Next_Index];
+      if (clip.Surah_ID === Loaded_Surah_For_Timestamps_Reference.current && audio.src.includes(String(clip.Surah_ID))) {
+        Stop_At_Ms_Reference.current = clip.End_Milliseconds;
+        audio.currentTime = clip.Start_Milliseconds / 1000;
+        audio.play().catch(err => console.error("Clip advance play error:", err));
+      } else {
+        Load_Timestamps_For_Surah(clip.Surah_ID);
+        Load_And_Play(clip.Surah_ID, clip.Start_Milliseconds, clip.End_Milliseconds);
+      }
+      return;
+    }
+
+    const Mode = Playback_Mode_Reference.current;
+    const Should_Repeat =
+      (Mode === 'Surah' && Repeat_Mode === 'Surah') ||
+      (Mode === 'page' && Repeat_Mode === 'page') ||
+      (Mode === 'Ayah' && Repeat_Mode === 'Ayah');
+
+    if (Should_Repeat && queue.length > 0) {
+      Clip_Index_Reference.current = 0;
+      const clip = queue[0];
+      Stop_At_Ms_Reference.current = clip.End_Milliseconds;
+      audio.currentTime = clip.Start_Milliseconds / 1000;
+      audio.play().catch(err => console.error("Clip repeat play error:", err));
+    } else if (Should_Repeat) {
+      audio.currentTime = 0;
+      audio.play().catch(err => console.error("Whole Loop play error:", err));
+    } else {
+      audio.pause();
+      Set_Is_Playing(false);
+      Set_Render_Progress(0);
+      Set_Current_Time(0);
+      Set_Active_Ayah(null);
+      Set_Active_Kalimah(null);
+    }
+  }, [Load_And_Play, Load_Timestamps_For_Surah, Repeat_Mode]);
+
+  useEffect(() => {
+    Advance_Or_Finish_Reference.current = Advance_Or_Finish;
+  }, [Advance_Or_Finish]);
+
+  useEffect(() => {
+    const audio = Audio_Reference.current;
+    if (!audio) return;
+    const Handle_Ended = () => Advance_Or_Finish();
+    audio.addEventListener('ended', Handle_Ended);
+    return () => audio.removeEventListener('ended', Handle_Ended);
+  }, [Advance_Or_Finish]);
+
+  // ── Play Full Surah ─────────────────────────────────────────────────────────
+  const Play_Full_Surah = useCallback(async (Surah_Number: number) => {
+    Playback_Mode_Reference.current = 'Surah';
+    Set_Playback_Mode('Surah');
+    Set_Current_Page(null);
+    Set_Current_Ayah(null);
+    Set_Current_Surah(Surah_Number);
+    Clip_Queue_Reference.current = [];
+    Clip_Index_Reference.current = 0;
+
+    Load_Timestamps_For_Surah(Surah_Number);
+
+    const Needs_Basmallah = Surah_Number !== 1 && Surah_Number !== 9;
+    if (Needs_Basmallah) {
+      try {
+        const Basmallah_URL = Get_Audio_File_URL(1, Selected_Reciter);
+        const Basmallah_Timestamps = Get_Timestamps_From_Cache(1, Selected_Reciter);
+        const Range = Basmallah_Timestamps ? Ayah_MS_Range(Basmallah_Timestamps, 1) : null;
+        if (Basmallah_URL && Range) {
+          Set_Is_Loading(true);
+          await new Promise<void>((resolve) => {
+            const pre = new Audio(Basmallah_URL);
+            pre.currentTime = Range.start / 1000;
+            pre.playbackRate = Playback_Speed;
+            const done = () => {
+              pre.removeEventListener('timeupdate', onTime);
+              pre.removeEventListener('ended', done);
+              pre.removeEventListener('error', done);
+              pre.pause();
+              resolve();
+            };
+            const onTime = () => {
+              if (pre.currentTime * 1000 >= Range.end) done();
+            };
+            pre.addEventListener('timeupdate', onTime);
+            pre.addEventListener('ended', done);
+            pre.addEventListener('error', done);
+            pre.play().catch(done);
+          });
+        }
+      } catch (e) {
+        console.warn('Basmallah template audio exception skipped', e);
+      }
+    }
+
+    Load_And_Play(Surah_Number);
+  }, [Load_And_Play, Load_Timestamps_For_Surah, Selected_Reciter, Playback_Speed, Get_Audio_File_URL, Get_Timestamps_From_Cache]);
+
+  // ── Play Page ──────────────────────────────────────────────────────────────
+  const Play_Page = useCallback((Page_Number: number) => {
+    Playback_Mode_Reference.current = 'page';
+    Set_Playback_Mode('page');
+    Set_Current_Surah(null);
+    Set_Current_Ayah(null);
+    Set_Current_Page(Page_Number);
+
+    if (!Corpus?.pageMap) return;
+    const Raw_Page_Data = Corpus.pageMap[Page_Number - 1];
+    const Segments = Parse_Client_Page_Segments(Raw_Page_Data);
+    
+    if (!Segments || Segments.length === 0) {
+      console.error(`No Segment array indices resolved for page ${Page_Number}`);
+      Set_Is_Loading(false);
+      return;
+    }
+
+    Set_Is_Loading(true);
+    const clips: Clip[] = [];
+    for (const seg of Segments) {
+      const data = Get_Timestamps_From_Cache(seg.Surah, Selected_Reciter);
+      if (!data) continue;
+      const Start_Range = Ayah_MS_Range(data, seg.Start_Ayah);
+      const End_Range = Ayah_MS_Range(data, seg.End_Ayah);
+      if (!Start_Range || !End_Range) continue;
+      clips.push({ Surah_ID: seg.Surah, Start_Milliseconds: Start_Range.start, End_Milliseconds: End_Range.end });
+    }
+
+    if (clips.length === 0) {
+      console.error(`Could not match runtime geometry boundaries on page ${Page_Number}`);
+      Set_Is_Loading(false);
+      return;
+    }
+
+    Clip_Queue_Reference.current = clips;
+    Clip_Index_Reference.current = 0;
+    Load_Timestamps_For_Surah(clips[0].Surah_ID);
+    Load_And_Play(clips[0].Surah_ID, clips[0].Start_Milliseconds, clips[0].End_Milliseconds);
+  }, [Load_And_Play, Load_Timestamps_For_Surah, Selected_Reciter, Corpus, Get_Timestamps_From_Cache]);
+
+  // ── Play a single Ayah ──────────────────────────────────────────────────────
+  const Play_Ayah_Audio = useCallback((Surah_ID: number, Ayah_ID: number) => {
+    Playback_Mode_Reference.current = 'Ayah';
+    Set_Playback_Mode('Ayah');
+    Set_Current_Surah(null);
+    Set_Current_Page(null);
+    Set_Current_Ayah({ Surah_ID, Ayah_ID });
+
+    const data = Get_Timestamps_From_Cache(Surah_ID, Selected_Reciter);
+    const Kalimaat = data?.[Ayah_ID - 1];
+    Ayah_Timestamps_Reference.current = Kalimaat || null;
+
+    if (!Kalimaat || Kalimaat.length === 0) {
+      console.error(`Missing Segment coordinate maps for target Ayah ${Surah_ID}:${Ayah_ID}`);
+      Set_Is_Loading(false);
+      return;
+    }
+
+    const { start } = Parse_Range(Kalimaat[0]);
+    const { end } = Parse_Range(Kalimaat[Kalimaat.length - 1]);
+
+    Clip_Queue_Reference.current = [{ Surah_ID, Start_Milliseconds: start, End_Milliseconds: end }];
+    Clip_Index_Reference.current = 0;
+    Set_Active_Ayah(Ayah_ID);
+
+    Load_And_Play(Surah_ID, start, end);
+  }, [Load_And_Play, Selected_Reciter, Get_Timestamps_From_Cache]);
+
+  const Toggle_Play_Pause = useCallback(() => {
+    const audio = Audio_Reference.current;
+    if (!audio) return;
+    if (Is_Playing) {
+      audio.pause();
+      Set_Is_Playing(false);
+    } else {
+      audio.play().catch(err => console.error("Toggle play error:", err));
+      Set_Is_Playing(true);
+    }
+  }, [Is_Playing]);
+
+  const stop = useCallback(() => {
+    const audio = Audio_Reference.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.src = '';
+    }
+    Set_Is_Playing(false);
+    Set_Current_Surah(null);
+    Set_Current_Page(null);
+    Set_Current_Ayah(null);
+    Set_Render_Progress(0);
+    Set_Current_Time(0);
+    Set_Duration(0);
+    Set_Active_Ayah(null);
+    Set_Active_Kalimah(null);
+    Timestamps_Reference.current = null;
+    Ayah_Timestamps_Reference.current = null;
+    Loaded_Surah_For_Timestamps_Reference.current = null;
+    Clip_Queue_Reference.current = [];
+    Clip_Index_Reference.current = 0;
+    Stop_At_Ms_Reference.current = null;
+    Pending_Seek_Ms_Ref.current = null;
+  }, []);
+
+  const seekTo = useCallback((New_Progress: number) => {
+    const audio = Audio_Reference.current;
+    if (!audio || !audio.duration) return;
+
+    const clip = Clip_Queue_Reference.current[Clip_Index_Reference.current];
+    if (clip) {
+      const span = clip.End_Milliseconds - clip.Start_Milliseconds;
+      const Target_MS = clip.Start_Milliseconds + (New_Progress / 100) * span;
+      audio.currentTime = Target_MS / 1000;
+    } else {
+      audio.currentTime = (New_Progress / 100) * audio.duration;
+    }
+    Set_Render_Progress(New_Progress);
+  }, []);
+
+  const setVolume = useCallback((Volume: number) => {
+    if (Audio_Reference.current) {
+      Audio_Reference.current.volume = Math.max(0, Math.min(1, Volume / 100));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Audio_Reference.current) {
+      Audio_Reference.current.playbackRate = Playback_Speed;
+    }
+  }, [Playback_Speed]);
+
+  const Context_Value = useMemo(() => ({
+    Is_Playing,
+    Is_Loading_Corpus_Data,
+    Current_Surah,
+    Current_Page,
+    Current_Ayah,
+    currentTime,
+    Duration,
+    Render_Progress,
+    Playback_Mode,
+    Active_Ayah,
+    Active_Kalimah,
+    Play_Full_Surah,
+    Play_Page,
+    Play_Ayah_Audio,
+    Toggle_Play_Pause,
+    stop,
+    seekTo,
+    setVolume,
+    Repeat_Mode,
+    Set_Repeat_Mode,
+    Playback_Speed,
+    Set_Playback_Speed,
+  }), [
+    Is_Playing, Is_Loading_Corpus_Data, Current_Surah, Current_Page, Current_Ayah,
+    currentTime, Duration, Render_Progress, Playback_Mode,
+    Active_Ayah, Active_Kalimah,
+    Play_Full_Surah, Play_Page, Play_Ayah_Audio, Toggle_Play_Pause, stop,
+    seekTo, setVolume, Repeat_Mode, Playback_Speed,
+  ]);
+
+  return (
+    <App_Audio_Context.Provider value={Context_Value}>
+      {children}
+    </App_Audio_Context.Provider>
+  );
+}
+
+function Use_Audio_State() {
+  const context = useContext(App_Audio_Context);
+  if (context === undefined) {
+    throw new Error('Use_App must be used within App_Provider (Audio_Provider)');
+  }
+  return context;
+}
+
+/**
+ * Publieke gecombineerde hook voor App-, Auth- en Audio-functionaliteit.
+ * Alle drie de providers worden centraal door App_Provider gemount.
+ */
+export function Use_App() {
+  const App = Use_App_State();
+  const Auth = Use_Auth_State();
+  const Audio = Use_Audio_State();
+
+  // Audio's Is_Loading_Corpus_Data krijgt bewust voorrang op Auth's gelijknamige
+  // statusveld; beide oorspronkelijke contexten blijven intern ongewijzigd.
+  return {
+    ...App,
+    ...Auth,
+    ...Audio,
+  };
 }

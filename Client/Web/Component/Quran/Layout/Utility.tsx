@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
-import { Use_App } from "@Web/Context/App";
-import { Tooltip, Tooltip_Trigger, Tooltip_Content } from "@Web/Component/UI/Tooltip";
+import { Use_UI } from "@Web/Context/UI/Index";
+import { Tooltip, Tooltip_Trigger, Tooltip_Content } from "@Web/Component/UI/Tooltip/Index";
 import { Use_Cover_Surface } from "@Web/Component/UI/Page_Transition/Cover_Surface";
 import type { Word_Tooltip_Properties } from "./Types";
 
@@ -161,7 +161,7 @@ async function Fetch_Surah_Audio_Url(Surah_ID: number, Reciter: string): Promise
 }
 
 export function Use_Audio_Playback(Surah_ID: number) {
-  const { Hover_Recitation, Selected_Reciter } = Use_App();
+  const { Hover_Recitation, Selected_Reciter } = Use_UI();
   const [Active_Key, Set_Active_Key] = React.useState<string | null>(null);
   const Audio_Reference = useRef<HTMLAudioElement | null>(null);
 

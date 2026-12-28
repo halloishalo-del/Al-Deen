@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
-const Storage_Key = "lovable-visit-Visit_Log_Entries";
+const Storage_Key = "Visits";
 const Max_Entries_Limit = 500;
 
 export function Visit_Tracker() {

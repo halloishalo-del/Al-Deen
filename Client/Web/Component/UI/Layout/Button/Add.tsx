@@ -1,30 +1,48 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, Minus, Search, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Minus, Plus, Search, X } from "lucide-react";
+
 import { Use_Course_Language } from "@/Hook/Use-Course-Language";
 import { Use_App } from "@Web/Context/App";
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Button } from "@Web/Component/UI/Button/Index";
+import { Dropdown } from "@Web/Component/UI/Dropdown/Index";
 import { SlidingPill } from "@Web/Component/UI/Sliding-Pill";
 
 type Mode_Type = "add" | "delete";
 
-// Alle taalpagina's: /Ilm/Language, /Ilm/Language/English, ...
-export const Is_Ilm_Language_Path = (Pathname: string) =>
-  /^\/ilm\/language(\/|$)/i.test(Pathname);
+const Add_Dropdown_Max_Width = 480;
+const Header_Button_Size = 48;
+const Header_Padding = 16;
 
-const Button_Size = 48;
-const Open_Width = 288;
+function Get_Panel_Width() {
+  return Math.min(
+    window.innerWidth - Header_Padding * 2,
+    Add_Dropdown_Max_Width
+  );
+}
 
-const Pill_Options = [
-  { id: "add", icon: <Plus className="h-4 w-4 stroke-[2.5]" /> },
-  { id: "delete", icon: <Minus className="h-4 w-4 stroke-[2.5]" /> },
-];
+interface Add_Properties {
+  On_Open_Change?: (Is_Open: boolean) => void;
+}
 
-export function Add() {
-  const navigate = useNavigate();
+/**
+ * Language toevoegen/verwijderen vanuit de Header.
+ *
+ * Deze knop wordt uitsluitend getoond op /Ilm/Language.
+ * Subroutes zoals /Ilm/Language/Arabic en /Ilm zelf tonen de knop niet.
+ */
+export function Add({ On_Open_Change }: Add_Properties) {
   const { t } = Use_Course_Language();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { Resolved_Theme } = Use_UI();
+
   const {
     Set_Learning_Language,
     Remove_Course,
@@ -32,214 +50,246 @@ export function Add() {
     Active_Languages = [],
   } = Use_App();
 
-  const Root_Reference = useRef<HTMLDivElement>(null);
   const [Is_Open, Set_Is_Open] = useState(false);
-  const [Is_Search_Open, Set_Is_Search_Open] = useState(false);
+  const [Is_Searching, Set_Is_Searching] = useState(false);
   const [Search_Query, Set_Search_Query] = useState("");
   const [Mode, Set_Mode] = useState<Mode_Type>("add");
 
+  const Search_Input_Ref = useRef<HTMLInputElement>(null);
+
+  // Net als de footnote: een vaste, gemeten breedte voor het paneel.
+  const [Panel_Width, Set_Panel_Width] = useState(Get_Panel_Width);
+
+  useEffect(() => {
+    const Update = () => Set_Panel_Width(Get_Panel_Width());
+    window.addEventListener("resize", Update);
+    return () => window.removeEventListener("resize", Update);
+  }, []);
+
+  useEffect(() => {
+    On_Open_Change?.(Is_Open);
+  }, [Is_Open, On_Open_Change]);
+
+  // Alleen de exacte overzichtspagina. Geen /Ilm en geen geneste routes.
+  const Current_Path = location.pathname
+    .replace(/\/+$/, "")
+    .toLowerCase();
+
+  const Is_Language_Overview = Current_Path === "/ilm/language";
+
   const Has_Active = Active_Languages.length > 0;
   const Has_Inactive = Inactive_Languages.length > 0;
-  const Has_Both_Modes = Has_Active && Has_Inactive;
-  const Is_Dark = Resolved_Theme === "Dark";
 
-  // Items hebben het tegenovergestelde thema van het paneel.
-  const Item_Theme = Is_Dark ? "Light" : "Dark";
-
-  // Kies bij openen de juiste modus. Sluiten reset ook de zoekinterface.
   useEffect(() => {
-    if (Is_Open) {
-      if (Has_Inactive) Set_Mode("add");
-      else if (Has_Active) Set_Mode("delete");
-    } else {
+    if (!Is_Open) {
+      Set_Is_Searching(false);
       Set_Search_Query("");
-      Set_Is_Search_Open(false);
+      return;
     }
-  }, [Is_Open, Has_Inactive, Has_Active]);
 
-  // Buiten klikken of Escape sluit het menu. Hover verandert de open-status niet.
+    if (Inactive_Languages.length > 0) {
+      Set_Mode("add");
+    } else if (Active_Languages.length > 0) {
+      Set_Mode("delete");
+    }
+  }, [
+    Is_Open,
+    Inactive_Languages.length,
+    Active_Languages.length,
+  ]);
+
   useEffect(() => {
-    if (!Is_Open) return;
+    if (Is_Searching) {
+      Search_Input_Ref.current?.focus();
+    }
+  }, [Is_Searching]);
 
-    const Handle_Pointer_Down = (Event: PointerEvent) => {
-      if (!Root_Reference.current?.contains(Event.target as Node)) {
-        Set_Is_Open(false);
-      }
-    };
-    const Handle_Key_Down = (Event: KeyboardEvent) => {
-      if (Event.key === "Escape") Set_Is_Open(false);
-    };
+  const Current_List = Mode === "add"
+    ? Inactive_Languages
+    : Active_Languages;
 
-    document.addEventListener("pointerdown", Handle_Pointer_Down);
-    document.addEventListener("keydown", Handle_Key_Down);
-    return () => {
-      document.removeEventListener("pointerdown", Handle_Pointer_Down);
-      document.removeEventListener("keydown", Handle_Key_Down);
-    };
-  }, [Is_Open]);
+  const Filtered_Languages = useMemo(() => {
+    const Query = Search_Query.trim().toLowerCase();
 
-  const Current_List = Mode === "add" ? Inactive_Languages : Active_Languages;
-  const Query = Search_Query.toLowerCase().trim();
-  const Filtered_Languages = Current_List.filter(
-    (Language) => !Query || Language.toLowerCase().includes(Query)
-  );
+    if (!Query) return Current_List;
 
-  const Handle_Pick = (Name: string) => {
-    Set_Is_Open(false);
+    return Current_List.filter((Language) =>
+      Language.toLowerCase().includes(Query)
+    );
+  }, [Current_List, Search_Query]);
+
+  const Handle_Pick = (
+    Name: string,
+    Close: () => void
+  ) => {
+    Close();
+    Set_Is_Searching(false);
+    Set_Search_Query("");
+
     if (Mode === "add") {
       Set_Learning_Language(Name);
-      navigate(`/Ilm/Language/${encodeURIComponent(Name)}`);
+      navigate(`/Ilm/Language/${Name}`);
     } else {
       Remove_Course(Name);
       navigate("/Ilm/Language");
     }
   };
 
-  const Trigger_Icon = Is_Open ? (
-    <X className="h-5 w-5" />
-  ) : Has_Inactive ? (
-    <Plus className="h-5 w-5" />
-  ) : (
-    <Minus className="h-5 w-5" />
-  );
+  const Pill_Options = [
+    {
+      value: "add" as Mode_Type,
+      label: "",
+      icon: <Plus className="h-4 w-4 stroke-[2.5]" />,
+    },
+    {
+      value: "delete" as Mode_Type,
+      label: "",
+      icon: <Minus className="h-4 w-4 stroke-[2.5]" />,
+    },
+  ];
+
+  const Trigger_Icon = !Has_Inactive
+    ? <Minus className="h-5 w-5" />
+    : <Plus className="h-5 w-5" />;
+
+  if (!Is_Language_Overview) {
+    return null;
+  }
 
   return (
-    <div
-      ref={Root_Reference}
-      dir="ltr"
-      className="relative z-[60] inline-flex shrink-0"
-      style={{
-        width: Is_Open ? Open_Width : Button_Size,
-        height: Button_Size,
+    <Dropdown
+      Title=""
+      Icon={Trigger_Icon}
+      Show_Chevron={false}
+      Width={Header_Button_Size}
+      Expanded_Width={Panel_Width}
+      Expand_As_Container
+      Height={Header_Button_Size}
+      Max_Panel_Height={320}
+      Size="icon"
+      Variant="Primary"
+      Theme={Resolved_Theme}
+      Is_Open={Is_Open}
+      On_Open_Change={Set_Is_Open}
+      Class_Name_String="shrink-0"
+      Style_Properties={{
+        minHeight: Header_Button_Size,
+        padding: 0,
       }}
-    >
-      {Is_Open && (
+      aria-label="Add or remove language"
+      // Inhoud begint bovenaan, op dezelfde hoogte als de X (8px van de rand)
+      // Per zijde: de korte "padding" overschrijft de paddingTop van Dropdown niet
+      Panel_Style_Properties={{
+        paddingTop: 8,
+        paddingRight: 8,
+        paddingBottom: 8,
+        paddingLeft: 8,
+      }}
+      Content={({ Close }) => (
+        // Vaste breedte: de inhoud verspringt niet tijdens de animatie
         <div
-          className="absolute left-0 top-0 z-[61] flex h-12 items-center gap-2"
-          style={{ right: Button_Size }}
+          className="flex flex-col gap-3 text-left"
+          style={{ width: Math.max(0, Panel_Width - 16) }}
         >
-          {Has_Both_Modes && (
-            <div className="shrink-0">
-              <SlidingPill
-                options={Pill_Options}
-                value={Mode}
-                On_Change={(Value) => Set_Mode(Value as Mode_Type)}
-                size="sm"
-              />
-            </div>
-          )}
-
+          {/* Eén rij: [X van Dropdown] [titel / toggle / zoekveld] [zoeken] */}
           <div
-            className="min-w-0 overflow-hidden transition-[flex-basis,opacity] duration-300 ease-out"
+            className="grid items-center gap-2"
             style={{
-              flex: Is_Search_Open ? "1 1 0%" : "0 0 0px",
-              opacity: Is_Search_Open ? 1 : 0,
+              height: Header_Button_Size,
+              gridTemplateColumns: `${Header_Button_Size}px minmax(0, 1fr) ${Header_Button_Size}px`,
             }}
-            aria-hidden={!Is_Search_Open}
           >
-            <div
-              className="flex h-9 w-full min-w-0 items-center rounded-full border px-3 shadow-sm"
-              style={{
-                backgroundColor: Is_Dark ? "#0f172a" : "#ffffff",
-                borderColor: Is_Dark ? "rgba(148,163,184,0.28)" : "#e2e8f0",
-                color: Is_Dark ? "#f8fafc" : "#0f172a",
-              }}
-            >
-              <Search className="mr-2 h-4 w-4 shrink-0 text-slate-400" />
-              <input
-                autoFocus={Is_Search_Open}
-                tabIndex={Is_Search_Open ? 0 : -1}
-                type="text"
-                placeholder="Search language..."
-                value={Search_Query}
-                onChange={(Event) => Set_Search_Query(Event.target.value)}
-                className="h-full w-full min-w-0 bg-transparent text-xs placeholder:text-slate-400 focus:outline-none"
-                aria-label="Search languages"
-              />
-              {Search_Query.length > 0 && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => Set_Search_Query("")}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500"
-                  style={{ transition: "none" }}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+            {/* Vrije plek waar de X-knop van Dropdown ligt */}
+            <span aria-hidden="true" />
+
+            <div className="flex min-w-0 justify-center">
+              {Is_Searching ? (
+                <div className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-border px-3">
+                  <input
+                    ref={Search_Input_Ref}
+                    type="text"
+                    value={Search_Query}
+                    onChange={(Event) => Set_Search_Query(Event.target.value)}
+                    placeholder="Search language..."
+                    className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  />
+                  {Search_Query.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => Set_Search_Query("")}
+                      className="shrink-0 text-muted-foreground"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ) : Has_Active && Has_Inactive ? (
+                <SlidingPill
+                  options={Pill_Options}
+                  selectedValue={Mode}
+                  onChange={(Value) => {
+                    Set_Mode(Value as Mode_Type);
+                    Set_Search_Query("");
+                  }}
+                  width="w-20"
+                  height="h-8"
+                />
+              ) : (
+                <span className="truncate text-sm font-semibold">
+                  {Mode === "add" ? "Add language" : "Remove language"}
+                </span>
               )}
             </div>
+
+            {/* Zoeken aan/uit: dezelfde knop, dus geen tweede X */}
+            <Button
+              Size="icon"
+              Width={Header_Button_Size}
+              Height={Header_Button_Size}
+              Icon={<Search className="h-4 w-4" />}
+              On_Click={() => {
+                Set_Is_Searching(!Is_Searching);
+                Set_Search_Query("");
+              }}
+              aria-label={Is_Searching ? "Close search" : "Search languages"}
+              aria-pressed={Is_Searching}
+            />
           </div>
 
-          <Button
-            Icon={<Search className="h-5 w-5" />}
-            On_Click={() => {
-              Set_Is_Search_Open((Previous) => !Previous);
-              if (Is_Search_Open) Set_Search_Query("");
-            }}
-            aria-label={Is_Search_Open ? "Collapse search" : "Search languages"}
-            aria-expanded={Is_Search_Open}
-          />
+          <div className="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
+            {Filtered_Languages.map((Language) => (
+              <Button
+                key={Language}
+                Label={Language}
+                Height={40}
+                Width={Math.max(0, Panel_Width - 16)}
+                On_Click={() => Handle_Pick(Language, Close)}
+                Icon={
+                  Mode === "add" &&
+                  Language.toLowerCase() === "pashto"
+                    ? (
+                      <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Preview
+                      </span>
+                    )
+                    : undefined
+                }
+              />
+            ))}
+
+            {Filtered_Languages.length === 0 && (
+              <p className="p-5 text-center text-xs text-muted-foreground">
+                {Mode === "add"
+                  ? (t("noInactive") || "No remaining tracks to add.")
+                  : (t("noActive") || "No active courses found.")}
+              </p>
+            )}
+          </div>
         </div>
       )}
-
-      {/* Close blijft op de rechterrand; het paneel is onafhankelijk gepositioneerd. */}
-      <div className="absolute right-0 top-0 z-[63]">
-        <Button
-          Icon={Trigger_Icon}
-          On_Click={() => Set_Is_Open((Previous) => !Previous)}
-          aria-label={Is_Open ? "Close menu" : "Open menu"}
-          aria-expanded={Is_Open}
-          aria-controls="language-picker-panel"
-        />
-      </div>
-
-      <div
-        id="language-picker-panel"
-        role="region"
-        aria-label="Languages"
-        aria-hidden={!Is_Open}
-        className="absolute right-0 top-12 z-[62] flex flex-col gap-1.5 rounded-2xl border p-3 shadow-xl transition-[opacity,transform] duration-200 ease-out"
-        style={{
-          width: Open_Width,
-          maxWidth: "min(288px, calc(100vw - 32px))",
-          maxHeight: 320,
-          overflowY: "auto",
-          boxSizing: "border-box",
-          backgroundColor: Is_Dark ? "#0f172a" : "#ffffff",
-          borderColor: Is_Dark ? "rgba(148,163,184,0.24)" : "rgba(15,23,42,0.10)",
-          opacity: Is_Open ? 1 : 0,
-          transform: Is_Open ? "translateY(0)" : "translateY(-4px)",
-          visibility: Is_Open ? "visible" : "hidden",
-          pointerEvents: Is_Open ? "auto" : "none",
-        }}
-      >
-        {Filtered_Languages.map((Language) => (
-          <Button
-            key={Language}
-            Theme={Item_Theme}
-            Height={36}
-            On_Click={() => Handle_Pick(Language)}
-            Label={
-              <span className="flex w-full items-center gap-2">
-                <span>{Language}</span>
-                {Mode === "add" && Language.toLowerCase() === "pashto" && (
-                  <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-800">
-                    Preview
-                  </span>
-                )}
-              </span>
-            }
-          />
-        ))}
-
-        {Filtered_Languages.length === 0 && (
-          <p className="p-6 text-center text-xs opacity-60">
-            {Mode === "add"
-              ? t("noInactive") || "No remaining tracks to add."
-              : t("noActive") || "No active courses found."}
-          </p>
-        )}
-      </div>
-    </div>
+    />
   );
 }
+
+export default Add;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Container } from "@Web/Component/UI/container";
+import { Container } from "@Web/Component/UI/Container/Index";
 import { Class_Names } from "@/Library/Utility";
 import { Action_Bar, type Exercise_Properties } from "./Shared";
 
@@ -14,7 +14,7 @@ export function Multiple_Choice_Exercise({ step, onResult }: Exercise_Properties
 
   return (
     <div className="space-y-4 pb-24">
-      <Container className="p-6 text-center">
+      <Container Class_Name_String="p-6 text-center">
         <h2 className="text-xl sm:text-2xl font-bold">{step.prompt}</h2>
       </Container>
       <div className="grid gap-2">

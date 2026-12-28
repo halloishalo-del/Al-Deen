@@ -8,7 +8,7 @@ import {
 import { Button } from "@Web/Component/UI/Button";
 import { Input } from "@Web/Component/UI/Input";
 import { useQuery } from "@tanstack/react-query";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import {
   Copy,
   Facebook,
@@ -20,11 +20,16 @@ import {
   Share2,
 } from "lucide-react";
 
-const Backend_Base_URL = "https://humble-lamp-v6xj65jprx7xc6pqv-8081.app.github.dev";
+const Backend_Base_URL =
+  "https://humble-lamp-v6xj65jprx7xc6pqv-8081.app.github.dev";
 
 async function Fetch_Quran_Corpus_From_Backend() {
   const Response = await fetch(`${Backend_Base_URL}/api/Quran-Corpus`);
-  if (!Response.ok) throw new Error("Failed to load unified Quran Corpus data map");
+
+  if (!Response.ok) {
+    throw new Error("Failed to load unified Quran Corpus data map");
+  }
+
   return Response.json();
 }
 
@@ -47,7 +52,6 @@ export function Share_Dialog({
 }: Share_Dialog_Properties) {
   const [Copied, Set_Copied] = useState<"text" | "link" | null>(null);
 
-  // Ingest structural database maps over unified reactive query cache
   const { data: Corpus } = useQuery({
     queryKey: ["Quran_Corpus_Backend"],
     queryFn: Fetch_Quran_Corpus_From_Backend,
@@ -55,10 +59,14 @@ export function Share_Dialog({
     enabled: Open,
   });
 
-  const Surah_List = useMemo(() => Corpus?.Suwar || [], [Corpus]);
+  const Surah_List = useMemo(
+    () => Corpus?.Suwar || [],
+    [Corpus]
+  );
 
   const Surah = useMemo(() => {
     if (Surah_List.length === 0) return null;
+
     return Surah_List.find((Item: any) => Item.id === Surah_ID) || null;
   }, [Surah_List, Surah_ID]);
 
@@ -69,7 +77,9 @@ export function Share_Dialog({
   }, [Surah, Surah_ID, Ayah_ID]);
 
   const Share_Url = useMemo(() => {
-    const Origin = typeof window !== "undefined" ? window.location.origin : "";
+    const Origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+
     return `${Origin}/Quran/Surah/${Surah_ID}${Ayah_ID ? `?Ayah=${Ayah_ID}` : ""}`;
   }, [Surah_ID, Ayah_ID]);
 
@@ -79,26 +89,45 @@ export function Share_Dialog({
       : `${Ayah_Reference} — Al-Deen.org`;
   }, [Translation, Ayah_Reference]);
 
-  const Copy_Text = async (Text_To_Copy: string, Kind: "text" | "link") => {
+  const Copy_Text = async (
+    Text_To_Copy: string,
+    Kind: "text" | "link"
+  ) => {
     try {
       await navigator.clipboard.writeText(Text_To_Copy);
+
       Set_Copied(Kind);
-      Toast({ title: "Copied to clipboard" });
+
+      Toast.show({
+        title: "Copied to clipboard",
+      });
+
       setTimeout(() => Set_Copied(null), 1500);
     } catch {
-      Toast({ title: "Copy failed", variant: "destructive" });
+      Toast.show({
+        title: "Copy failed",
+        variant: "destructive",
+      });
     }
   };
 
   const Share_To_Social = (Platform: string) => {
     const Text_Encoded = encodeURIComponent(Share_Text);
     const Url_Encoded = encodeURIComponent(Share_Url);
+
     const Social_Urls: Record<string, string> = {
       Twitter: `https://Twitter.com/intent/tweet?text=${Text_Encoded}&url=${Url_Encoded}`,
       Facebook: `https://www.Facebook.com/sharer/sharer.php?u=${Url_Encoded}&quote=${Text_Encoded}`,
       WhatsApp: `https://wa.me/?text=${Text_Encoded}%20${Url_Encoded}`,
     };
-    if (Social_Urls[Platform]) window.Open(Social_Urls[Platform], "_blank", "width=600,height=400");
+
+    if (Social_Urls[Platform]) {
+      window.open(
+        Social_Urls[Platform],
+        "_blank",
+        "width=600,height=400"
+      );
+    }
   };
 
   const Copy_Full_Ayah = () => {
@@ -106,6 +135,7 @@ export function Share_Dialog({
       Ayah_Text && Translation
         ? `${Ayah_Text}\n\n${Translation}\n\n— ${Ayah_Reference}`
         : Share_Text;
+
     Copy_Text(Full_Text, "text");
   };
 
@@ -123,6 +153,7 @@ export function Share_Dialog({
                 Share {Ayah_Reference}
               </Dialog_Title>
             </Dialog_Header>
+
             <Button
               size="sm"
               variant="ghost"
@@ -143,12 +174,16 @@ export function Share_Dialog({
                 >
                   {Ayah_Text}
                 </p>
+
                 {Translation && (
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     {Translation}
                   </p>
                 )}
-                <p className="text-xs font-medium">— {Ayah_Reference}</p>
+
+                <p className="text-xs font-medium">
+                  — {Ayah_Reference}
+                </p>
               </div>
             )}
 
@@ -163,8 +198,10 @@ export function Share_Dialog({
                 ) : (
                   <Copy className="h-4 w-4" />
                 )}
+
                 <span className="text-[11px]">Copy</span>
               </Button>
+
               <Button
                 variant="secondary"
                 className="flex flex-col gap-1 h-auto py-3"
@@ -173,6 +210,7 @@ export function Share_Dialog({
                 <Twitter className="h-4 w-4" />
                 <span className="text-[11px]">Twitter</span>
               </Button>
+
               <Button
                 variant="secondary"
                 className="flex flex-col gap-1 h-auto py-3"
@@ -181,6 +219,7 @@ export function Share_Dialog({
                 <Facebook className="h-4 w-4" />
                 <span className="text-[11px]">Facebook</span>
               </Button>
+
               <Button
                 variant="secondary"
                 className="flex flex-col gap-1 h-auto py-3"
@@ -195,13 +234,17 @@ export function Share_Dialog({
               <label className="text-xs font-medium text-muted-foreground">
                 Share link
               </label>
+
               <div className="flex gap-2">
                 <Input
                   value={Share_Url}
                   readOnly
                   className="text-xs flex-1"
-                  onFocus={(Event_Parameter) => Event_Parameter.currentTarget.select()}
+                  onFocus={(Event_Parameter) =>
+                    Event_Parameter.currentTarget.select()
+                  }
                 />
+
                 <Button
                   variant="secondary"
                   size="sm"
@@ -218,20 +261,21 @@ export function Share_Dialog({
               </div>
             </div>
 
-            {typeof navigator !== "undefined" && (navigator as any).share && (
-              <Button
-                className="w-full"
-                onClick={() =>
-                  (navigator as any).share({
-                    title: Ayah_Reference,
-                    Text: Share_Text,
-                    url: Share_Url,
-                  })
-                }
-              >
-                More sharing options
-              </Button>
-            )}
+            {typeof navigator !== "undefined" &&
+              (navigator as any).share && (
+                <Button
+                  className="w-full"
+                  onClick={() =>
+                    (navigator as any).share({
+                      title: Ayah_Reference,
+                      Text: Share_Text,
+                      url: Share_Url,
+                    })
+                  }
+                >
+                  More sharing options
+                </Button>
+              )}
           </div>
         </div>
       </Dialog_Content>

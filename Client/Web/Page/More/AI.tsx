@@ -21,7 +21,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { supabase } from "@/Integration/supabase/client";
 import { Class_Names } from "@/Library/Utility";
 import { Use_Is_Mobile } from "@/Hook/Use-Mobile";

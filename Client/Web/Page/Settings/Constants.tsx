@@ -1,3 +1,4 @@
+
 import { createElement } from "react";
 import {
   Globe,
@@ -13,18 +14,19 @@ import {
   Layers,
   Box,
   ChevronDown,
+  ListFilter,
+  Sliders,
+  ToggleLeft,
   SlidersHorizontal,
-  Volume2,
-  Brain,
-  LayoutGrid,
-  Info,
-  MessageSquareText,
+  ScrollText,
   Languages as Languages_Icon,
   Type,
   AlignLeft,
-  ScrollText,
   Navigation as Navigation_Icon,
+  CircleHelp,
+  Bell,
 } from "lucide-react";
+
 import type {
   Settings_Category,
   Settings_Category_Config,
@@ -63,15 +65,9 @@ export const Settings_Categories: Settings_Category_Config[] = [
     has_subcategories: true,
   },
   {
-    id: "Appearance",
-    label: "Appearance",
+    id: "UI",
+    label: "UI",
     icon: Sparkles,
-    has_subcategories: true,
-  },
-  {
-    id: "Quran",
-    label: "Quran",
-    icon: BookOpen,
     has_subcategories: true,
   },
   {
@@ -118,7 +114,7 @@ const Aid_Subcategories: Settings_Subcategory_Config[] = [
   },
 ];
 
-const Appearance_Subcategories: Settings_Subcategory_Config[] = [
+const UI_Subcategories: Settings_Subcategory_Config[] = [
   {
     id: "Element",
     label: "Element",
@@ -127,12 +123,16 @@ const Appearance_Subcategories: Settings_Subcategory_Config[] = [
       {
         id: "Button",
         label: "Button",
-        icon: createElement(MousePointerClick, { className: "h-4 w-4" }),
+        icon: createElement(MousePointerClick, {
+          className: "h-4 w-4",
+        }),
       },
       {
         id: "Segmented_Control",
         label: "Segmented Control",
-        icon: createElement(SlidersHorizontal, { className: "h-4 w-4" }),
+        icon: createElement(SlidersHorizontal, {
+          className: "h-4 w-4",
+        }),
       },
       {
         id: "Container",
@@ -142,7 +142,26 @@ const Appearance_Subcategories: Settings_Subcategory_Config[] = [
       {
         id: "Accordion",
         label: "Accordion",
-        icon: createElement(ChevronDown, { className: "h-4 w-4" }),
+        icon: createElement(ChevronDown, {
+          className: "h-4 w-4",
+        }),
+      },
+      {
+        id: "Dropdown",
+        label: "Dropdown",
+        icon: createElement(ListFilter, {
+          className: "h-4 w-4",
+        }),
+      },
+      { id: "Slider", label: "Slider", icon: createElement(Sliders, { className: "h-4 w-4" }) },
+      { id: "Tooltip", label: "Tooltip", icon: createElement(CircleHelp, { className: "h-4 w-4" }) },
+      { id: "Toast", label: "Toast", icon: createElement(Bell, { className: "h-4 w-4" }) },
+      {
+        id: "Toggle_Switch",
+        label: "Toggle Switch",
+        icon: createElement(ToggleLeft, {
+          className: "h-4 w-4",
+        }),
       },
     ],
   },
@@ -159,62 +178,25 @@ const Appearance_Subcategories: Settings_Subcategory_Config[] = [
       {
         id: "Navigation",
         label: "Navigation",
-        icon: createElement(Navigation_Icon, { className: "h-4 w-4" }),
+        icon: createElement(Navigation_Icon, {
+          className: "h-4 w-4",
+        }),
+      },
+      {
+        id: "Quran",
+        label: "Quran",
+        icon: createElement(BookOpen, {
+          className: "h-4 w-4",
+        }),
       },
       {
         id: "Page_Transition",
         label: "Page Transition",
-        icon: createElement(Layers, { className: "h-4 w-4" }),
+        icon: createElement(Layers, {
+          className: "h-4 w-4",
+        }),
       },
     ],
-  },
-];
-
-const Quran_Subcategories: Settings_Subcategory_Config[] = [
-  {
-    id: "Arabic",
-    label: "Arabic",
-    icon: createElement(Type, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Audio",
-    label: "Audio",
-    icon: createElement(Volume2, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Hifz",
-    label: "Hifz",
-    icon: createElement(Brain, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Layout",
-    label: "Layout",
-    icon: createElement(LayoutGrid, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Surah-Info",
-    label: "Surah Info",
-    icon: createElement(Info, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Tafsir",
-    label: "Tafsir",
-    icon: createElement(MessageSquareText, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Translation",
-    label: "Translation",
-    icon: createElement(Languages_Icon, { className: "h-4 w-4" }),
-  },
-  {
-    id: "Transliteration",
-    label: "Transliteration",
-    icon: createElement(AlignLeft, { className: "h-4 w-4" }),
-  },
-  {
-    id: "WBW",
-    label: "WBW",
-    icon: createElement(BookOpen, { className: "h-4 w-4" }),
   },
 ];
 
@@ -227,17 +209,23 @@ const Hadith_Subcategories: Settings_Subcategory_Config[] = [
   {
     id: "Translation",
     label: "Translation",
-    icon: createElement(Languages_Icon, { className: "h-4 w-4" }),
+    icon: createElement(Languages_Icon, {
+      className: "h-4 w-4",
+    }),
   },
   {
     id: "Transliteration",
     label: "Transliteration",
-    icon: createElement(AlignLeft, { className: "h-4 w-4" }),
+    icon: createElement(AlignLeft, {
+      className: "h-4 w-4",
+    }),
   },
   {
     id: "WBW",
     label: "WBW",
-    icon: createElement(BookOpen, { className: "h-4 w-4" }),
+    icon: createElement(BookOpen, {
+      className: "h-4 w-4",
+    }),
   },
 ];
 
@@ -247,26 +235,29 @@ export const Get_Subcategories = (
   if (category === "Account") {
     return Account_Subcategories;
   }
+
   if (category === "Aid") {
     return Aid_Subcategories;
   }
-  if (category === "Appearance") {
-    return Appearance_Subcategories;
+
+  if (category === "UI") {
+    return UI_Subcategories;
   }
-  if (category === "Quran") {
-    return Quran_Subcategories;
-  }
+
   if (category === "Hadith") {
     return Hadith_Subcategories;
   }
+
   return [];
 };
-
 
 export const Get_Child_Subcategories = (
   category: Settings_Category,
   subcategory: string
 ): Settings_Subcategory_Config[] => {
-  return Get_Subcategories(category).find((sub) => sub.id === subcategory)
-    ?.children ?? [];
+  return (
+    Get_Subcategories(category).find(
+      (sub) => sub.id === subcategory
+    )?.children ?? []
+  );
 };

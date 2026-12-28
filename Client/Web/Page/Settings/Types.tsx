@@ -1,3 +1,4 @@
+
 import type { ElementType, ReactNode } from "react";
 
 export type Settings_Category =
@@ -5,8 +6,7 @@ export type Settings_Category =
   | "Accessibility"
   | "Account"
   | "Aid"
-  | "Appearance"
-  | "Quran"
+  | "UI"
   | "Hadith";
 
 export type Account_Subcategory =
@@ -15,26 +15,30 @@ export type Account_Subcategory =
   | "Notes"
   | "History";
 
-export type Aid_Subcategory = "Dua" | "PrayerTimes";
+export type Aid_Subcategory =
+  | "Dua"
+  | "PrayerTimes";
 
-export type Appearance_Subcategory = "Element" | "General" | "Page";
+export type UI_Subcategory =
+  | "Element"
+  | "General"
+  | "Page";
 
-export type Appearance_Element =
+export type UI_Element =
   | "Button"
   | "Segmented_Control"
   | "Container"
-  | "Accordion";
+  | "Accordion"
+  | "Dropdown"
+  | "Toggle_Switch"
+  | "Slider"
+  | "Tooltip"
+  | "Toast";
 
-export type Quran_Subcategory =
-  | "Arabic"
-  | "Audio"
-  | "Hifz"
-  | "Layout"
-  | "Surah-Info"
-  | "Tafsir"
-  | "Translation"
-  | "Transliteration"
-  | "WBW";
+export type UI_Page =
+  | "Navigation"
+  | "Quran"
+  | "Page_Transition";
 
 export type Hadith_Subcategory =
   | "Arabic"
@@ -45,9 +49,9 @@ export type Hadith_Subcategory =
 export type Settings_Subcategory =
   | Account_Subcategory
   | Aid_Subcategory
-  | Appearance_Subcategory
-  | Appearance_Element
-  | Quran_Subcategory
+  | UI_Subcategory
+  | UI_Element
+  | UI_Page
   | Hadith_Subcategory
   | string;
 

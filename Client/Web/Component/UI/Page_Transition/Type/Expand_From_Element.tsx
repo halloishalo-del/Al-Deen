@@ -6,7 +6,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { Use_UI } from "@Web/Context/UI";
 import {
   Header_Transition_Easing,
   Header_Transition_Ms,
@@ -227,10 +226,10 @@ export const Expand_Overlay = ({
   Start_Extra,
   Mode,
   Configuration,
+  Enabled,
   On_Open_Done,
   On_Close_Done,
 }: Transition_Overlay_Properties<Expand_From_Element_Configuration>) => {
-  const { Page_Transition_Enabled } = Use_UI();
   const Box_Ref = useRef<HTMLDivElement>(null);
   const Label_Ref = useRef<HTMLSpanElement>(null);
 
@@ -265,10 +264,10 @@ export const Expand_Overlay = ({
 
   // Transitie uit: niets tekenen, maar de provider wel laten afronden.
   useEffect(() => {
-    if (Page_Transition_Enabled) return;
+    if (Enabled) return;
     if (Mode === "open") Latest.current.On_Open_Done();
     else if (Mode === "close") Latest.current.On_Close_Done();
-  }, [Page_Transition_Enabled, Mode]);
+  }, [Enabled, Mode]);
 
   useLayoutEffect(() => {
     const Box = Box_Ref.current;
@@ -383,7 +382,7 @@ export const Expand_Overlay = ({
     Padding_Top,
     Padding_Bottom,
     Padding_Horizontal,
-    Page_Transition_Enabled,
+    Enabled,
   ]);
 
   // WAAPI snapshots duration when an animation starts. updateTiming changes
@@ -421,7 +420,7 @@ export const Expand_Overlay = ({
     };
   }, [Header_State, Mode, Target_Position, Spacing]);
 
-  if (!Page_Transition_Enabled) return null;
+  if (!Enabled) return null;
 
   return createPortal(
     <div

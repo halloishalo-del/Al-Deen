@@ -1,13 +1,19 @@
-export type Supported_Language =
-  | "Dutch"
-  | "English"
-  | "Arabic"
-  | "Pashto";
+export const SUPPORTED_LANGUAGES = [
+  "Dutch",
+  "English",
+  "Arabic",
+  "Pashto",
+] as const;
 
-export type International_Language =
-  | "Dutch"
-  | "English"
-  | "Arabic";
+export type Supported_Language = (typeof SUPPORTED_LANGUAGES)[number];
+export type International_Language = "Dutch" | "English" | "Arabic";
+
+export type Ilm_Resource =
+  | "Vocabulary"
+  | "Grammar"
+  | "Lessons"
+  | "Alphabet"
+  | "Islam";
 
 export interface Vocabulary_Record {
   id: number;
@@ -18,7 +24,7 @@ export interface Vocabulary_Record {
   description: string | null;
   plural: string | null;
   diminutive: string | null;
-  conjugations: string | null; // JSON string, verbs only
+  conjugations: string | null;
   example_sentence: string | null;
   pronunciation: string | null;
   gender: string | null;
@@ -38,8 +44,11 @@ export interface Lesson_Record {
   id: number;
   slug: string;
   level: string;
-  content_json?: string | null;
-  content?: unknown;
+  content_json: string;
+}
+
+export interface Lesson_With_Content extends Lesson_Record {
+  content: unknown;
 }
 
 export interface Alphabet_Record {
@@ -52,16 +61,19 @@ export interface Alphabet_Record {
 }
 
 export interface Language_Corpus_Response {
-  alphabet?: Alphabet_Record[];
-  vocabulary?: Vocabulary_Record[];
-  grammar?: Grammar_Record[];
-  lessons?: Lesson_Record[];
+  vocabulary: Vocabulary_Record[];
+  grammar: Grammar_Record[];
+  lessons: Lesson_Record[];
 }
 
 export interface Language_Query_Options {
-  type?: "vocabulary" | "grammar" | "lessons" | "alphabet";
   category?: string;
   subcategory?: string;
   level?: string;
   slug?: string;
+  search?: string;
+  position?: number;
+  availableCategories?: boolean;
+  availableSubcategories?: boolean;
+  availableLevels?: boolean;
 }

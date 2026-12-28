@@ -1,3 +1,4 @@
+
 // Surah/Index.tsx
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { Layout } from "@Web/Component/UI/Layout/Index";
@@ -8,7 +9,6 @@ import { Notes_Dialog } from "@Web/Component/Dialog/Notes";
 import { Share_Dialog } from "@Web/Component/Dialog/Share";
 import { Surah_Info_Dialog } from "@Web/Component/Dialog/Surah-Info";
 import { Use_App } from "@Web/Context/App";
-import { Use_Audio } from "@Web/Context/Audio";
 import { Use_Reading_Progress } from "@/Hook/Use-Reading-Progress";
 import { Use_Reading_Session } from "@/Hook/Use-Reading-Session";
 import { Use_Quran_Goals } from "@/Hook/Use-Quran-Goals";
@@ -50,6 +50,8 @@ const Surah = () => {
     Hide_Verse_Markers,
     Record_Audio_Enabled,
     Hifz,
+    stop: Stop_Current_Audio,
+    Play_Full_Surah,
   } = Use_App();
 
   const [Surah_List, Set_Surah_List] = useState<Surah_Metadata[]>([]);
@@ -149,7 +151,6 @@ const Surah = () => {
   ]);
 
   const Show_Transliteration = Selected_Ayah_Transliterator !== "None";
-  const { stop: Stop_Current_Audio, Play_Full_Surah } = Use_Audio();
 
   const Surah_Metadata_Object = Surah_Detail_Object?.Surah;
   const Ayaat = Surah_Detail_Object?.Ayah;

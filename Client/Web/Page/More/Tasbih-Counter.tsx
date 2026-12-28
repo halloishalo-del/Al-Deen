@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, Edit2, Fingerprint, Repeat, RotateCcw } from "lucide-react";
 
 import { Layout } from "@Web/Component/UI/Layout/Index";
-import UI from "@Web/Context/UI";
+import UI from "@Web/Context/UI/Index";
 import { Container } from "@Web/Component/UI/Container/Index";
 import { Button } from "@Web/Component/UI/Button/Index";
 

@@ -13,12 +13,11 @@ import {
   Search,
   Home,
   X,
-  Heart,
   LogIn,
 } from "lucide-react";
 import { Use_Scroll_Direction } from "@/Hook/Use-Scroll-Direction";
-import { Use_UI } from "@Web/Context/UI";
-import { Use_Auth } from "@Web/Context/Auth";
+import { Use_UI } from "@Web/Context/UI/Index";
+import { Use_App } from "@Web/Context/App";
 import { Use_Translation } from "@/Hook/Use-Translation";
 import { Use_Is_Mobile } from "@/Hook/Use-Mobile";
 import { Class_Names } from "@/Library/Utility";
@@ -26,12 +25,9 @@ import { Button } from "@Web/Component/UI/Button/Index";
 import { Input } from "@Web/Component/UI/Input";
 import { Container } from "@Web/Component/UI/Container";
 import { Search_Input } from "@Web/Component/UI/Layout/Button/Search/Input";
+import { Add } from "@Web/Component/UI/Layout/Button/Add";
 import { Use_Search } from "@/Hook/Use-Search";
 import { Quran_Navigator } from "@Web/Component/UI/Layout/Header/Navigator/Quran";
-import {
-  Add,
-  Is_Ilm_Language_Path,
-} from "@Web/Component/UI/Layout/Button/Add";
 import {
   Aid_Navigator,
   Is_Aid_Path,
@@ -133,7 +129,7 @@ export const Header = memo(function Header({
 }: Header_Properties) {
   const { Scroll_Direction } = Use_Scroll_Direction();
   const { Resolved_Theme } = Use_UI();
-  const { User } = Use_Auth();
+  const { User } = Use_App();
   const { t, Is_RTL } = Use_Translation();
   const navigate = useNavigate();
   const Transition_Navigate = Use_Transition_Navigate();
@@ -167,6 +163,11 @@ export const Header = memo(function Header({
     useState("");
 
   const [Is_Aid_Open, Set_Is_Aid_Open] = useState(false);
+  const [Is_Add_Open, Set_Is_Add_Open] = useState(false);
+
+  const Left_Ref = useRef<HTMLDivElement>(null);
+  const Right_Ref = useRef<HTMLDivElement>(null);
+  const Add_Box_Ref = useRef<HTMLDivElement>(null);
 
   const Header_Ref = useRef<HTMLElement>(null);
 
@@ -214,19 +215,12 @@ export const Header = memo(function Header({
   const Is_Quran_Path = Use_Is_Quran_Path();
   const Aid_Path = Is_Aid_Path(Location_Data.pathname);
   const Hadith_Path = Is_Hadith_Path(Location_Data.pathname);
-  const Ilm_Language_Path = Is_Ilm_Language_Path(Location_Data.pathname);
 
-  // Header schuift weg bij scrollen naar beneden, niet bij een geopende
-  // Aid-navigator. De cover leest dezelfde waarde.
-  // Settings op desktop scrolt niet met het venster maar in twee eigen
-  // containers (sidebar en inhoud, met of zonder Page Transition). Die melden
-  // hun richting via Container_Scroll. Settings op mobiel scrolt wel met het
-  // venster en gebruikt dus gewoon Scroll_Direction, net als Quran.
   const Uses_Container_Scroll = Is_Settings_Path && !Is_Mobile;
 
   const Is_Header_Hidden = Uses_Container_Scroll
     ? Container_Direction === "down"
-    : Should_Hide && !(Aid_Path && Is_Aid_Open);
+    : Should_Hide && !(Aid_Path && Is_Aid_Open) && !Is_Add_Open;
 
   useEffect(() => {
     Header_Visibility.Set_Hidden(Is_Header_Hidden);
@@ -236,9 +230,9 @@ export const Header = memo(function Header({
 
   useEffect(() => {
     Set_Is_Aid_Open(false);
+    Set_Is_Add_Open(false);
   }, [Location_Data.pathname]);
 
-  // Onthoud de laatste pagina buiten Settings, voor de terugknop in Settings.
   useEffect(() => {
     if (!Is_Settings_Path) {
       Settings_Origin.Set(Location_Data.pathname + Location_Data.search);
@@ -319,8 +313,6 @@ export const Header = memo(function Header({
       return;
     }
 
-    // Wacht tot een lopende page transition helemaal klaar is (ook de tweede
-    // fase). Extra kliks op terug worden genegeerd.
     if (Page_Transition_State?.Is_Transitioning) return;
 
     if (Try_Handle_Back()) return;
@@ -330,10 +322,6 @@ export const Header = memo(function Header({
       return;
     }
 
-    // Desktop: Settings is één geheel. Terug gaat direct naar waar je
-    // vandaan kwam, niet langs elke categorie die je bekeek.
-    // Via Close_Transition_Section: eerst klapt de actieve categorie-cover
-    // terug naar zijn sidebar-knop (fase 1), daarna pas de main cover (fase 2).
     if (Is_Settings_Path) {
       Close_Transition_Section(() => navigate(Settings_Origin.Get() ?? "/"));
       return;
@@ -432,17 +420,6 @@ export const Header = memo(function Header({
     Mobile_Settings_Store.Exit_Search_Mode();
   };
 
-  const Handle_Donate_Click = useCallback(
-    (Event?: React.MouseEvent<HTMLElement>) => {
-      const Element = Event?.currentTarget ?? null;
-      Transition_Navigate("/Donate", Element, "", {
-        Theme: Resolved_Theme,
-        Icon: <Heart size={Header_Icon_Size} />,
-      });
-    },
-    [Transition_Navigate, Resolved_Theme]
-  );
-
   const Handle_Settings_Click = useCallback(
     (Event?: React.MouseEvent<HTMLElement>) => {
       const Element = Event?.currentTarget ?? null;
@@ -461,19 +438,70 @@ export const Header = memo(function Header({
     />
   );
 
-  const Show_Donate =
-    !Is_Search_Mode &&
-    !Is_Mobile_Settings_Open &&
-    !(Aid_Path && Is_Aid_Open);
+  const Is_Ilm_Language_Overview =
+    Location_Data.pathname.replace(/\/+$/, "").toLowerCase() ===
+    "/ilm/language";
 
-  const Donate_Button = (
-    <Header_Button
-      On_Click={Handle_Donate_Click}
-      aria-label="Donate"
-      Title="Donate"
-      Icon={<Heart size={Header_Icon_Size} />}
-    />
-  );
+  // Zoals in de AYAH card: de groeiende Add-container duwt zijn buren weg.
+  // Eerst groeit hij tot de schermrand, daarna schuift ook links eruit.
+  useLayoutEffect(() => {
+    const Left = Left_Ref.current;
+    const Right = Right_Ref.current;
+    const Box = Add_Box_Ref.current;
+    if (!Left || !Right || !Box) return;
+
+    const Update = () => {
+      const Screen = document.documentElement.clientWidth;
+      const Direction = Is_RTL ? -1 : 1;
+      // Afstand vanaf de startrand (links, of rechts bij RTL)
+      const Start = (Element: HTMLElement) =>
+        Is_RTL
+          ? Screen - Element.offsetLeft - Element.offsetWidth
+          : Element.offsetLeft;
+
+      const Box_Start =
+        Start(Left) +
+        (Is_RTL
+          ? Left.offsetWidth - Box.offsetLeft - Box.offsetWidth
+          : Box.offsetLeft);
+
+      const Left_Shift = Math.max(
+        0,
+        Box_Start + Box.offsetWidth - (Screen - 16)
+      );
+      const Right_Shift = Math.max(
+        0,
+        Box_Start - Left_Shift + Box.offsetWidth + 8 - Start(Right)
+      );
+
+      Left.style.transform = `translateX(${-Left_Shift * Direction}px)`;
+      Right.style.transform = `translateX(${Right_Shift * Direction}px)`;
+    };
+
+    const Reset = () => {
+      Left.style.transform = "";
+      Right.style.transform = "";
+    };
+
+    // Alleen verschuiven wanneer Add breder is dan zijn knop
+    const Apply = () => (Box.offsetWidth > 48 ? Update() : Reset());
+
+    Apply();
+    const Observer = new ResizeObserver(Apply);
+    Observer.observe(Box);
+    window.addEventListener("resize", Apply);
+
+    return () => {
+      Observer.disconnect();
+      window.removeEventListener("resize", Apply);
+      Reset();
+    };
+  }, [
+    Is_Ilm_Language_Overview,
+    Is_Search_Mode,
+    Is_Mobile_Settings_Open,
+    Is_RTL,
+  ]);
 
   const Render_Left_Content = () => {
     if (Is_Mobile_Settings_Open) {
@@ -562,22 +590,23 @@ export const Header = memo(function Header({
             />
           ) : Hadith_Path ? (
             <Hadith_Navigator />
-          ) : Ilm_Language_Path ? (
-            <>
-              {/* Op mobiel is er geen plek voor titel én Add naast de rechterknoppen. */}
-              {!Is_Mobile && (
-                <Header_Button
-                  Label={Get_Page_Title(Location_Data.pathname)}
-                  Width={200}
-                />
-              )}
-              <Add />
-            </>
           ) : (
-            <Header_Button
-              Label={Get_Page_Title(Location_Data.pathname)}
-              Width={Is_Mobile ? 160 : 200}
-            />
+            <>
+              <Header_Button
+                Label={Get_Page_Title(Location_Data.pathname)}
+                Width={Is_Mobile ? 160 : 200}
+              />
+
+              {Is_Ilm_Language_Overview && (
+                // self-start: het paneel groeit naar beneden, niet naar boven
+                <div
+                  ref={Add_Box_Ref}
+                  className="flex h-12 w-fit shrink-0 items-start self-start"
+                >
+                  <Add On_Open_Change={Set_Is_Add_Open} />
+                </div>
+              )}
+            </>
           ))}
       </>
     );
@@ -602,16 +631,10 @@ export const Header = memo(function Header({
       }}
       dir={Is_RTL ? "rtl" : "ltr"}
     >
-      {Show_Donate && (
-        <div className="hidden min-[450px]:flex absolute inset-0 items-center justify-center pointer-events-none z-20">
-          <div className="pointer-events-auto">{Donate_Button}</div>
-        </div>
-      )}
-
       <div
+        ref={Left_Ref}
         className={Class_Names(
-          "relative flex items-center min-w-0 flex-1",
-          Ilm_Language_Path ? "z-20" : "z-10",
+          "relative flex items-center min-w-0 flex-1 z-10",
           Aid_Path && Is_Aid_Open
             ? "max-sm:gap-0 max-sm:h-auto"
             : "gap-2 h-12"
@@ -620,7 +643,10 @@ export const Header = memo(function Header({
         {Render_Left_Content()}
       </div>
 
-      <div className="relative z-10 flex items-center gap-2 shrink-0 ml-2">
+      <div
+        ref={Right_Ref}
+        className="relative z-10 flex items-center gap-2 shrink-0 ml-2"
+      >
         {Is_Search_Mode && !Is_Mobile_Settings_Open ? (
           <div
             ref={Search_Container_Ref}
@@ -650,10 +676,6 @@ export const Header = memo(function Header({
         ) : (
           !(Aid_Path && Is_Aid_Open) && (
             <div className="flex items-center gap-2 h-12">
-              {Show_Donate && (
-                <div className="min-[450px]:hidden">{Donate_Button}</div>
-              )}
-
               {!(Is_Mobile_Settings_Open && Settings_Search_Active) && (
                 <Header_Button
                   On_Click={Handle_Search_Click}

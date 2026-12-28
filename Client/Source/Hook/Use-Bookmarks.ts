@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/Integration/supabase/client";
-import { Use_Auth } from "@Web/Context/Auth";
-import { Toast } from "@/Hook/Use-Toast";
+import { Use_App } from "@Web/Context/App";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 
 interface Bookmark {
   id: string;
@@ -12,14 +12,19 @@ interface Bookmark {
 }
 
 export function Use_Bookmarks() {
-  const { User } = Use_Auth();
+  const { User } = Use_App();
+
   const [Bookmarks, Set_Bookmarks] = useState<Bookmark[]>([]);
   const [Is_Loading_Corpus_Data, Set_Is_Loading] = useState(false);
 
   const Fetch_Bookmarks = async () => {
-    if (!User) return;
-    
+    if (!User) {
+      Set_Bookmarks([]);
+      return;
+    }
+
     Set_Is_Loading(true);
+
     try {
       const { data, error } = await supabase
         .from("Bookmarks")
@@ -28,6 +33,7 @@ export function Use_Bookmarks() {
         .order("Created_At", { ascending: false });
 
       if (error) throw error;
+
       Set_Bookmarks(data || []);
     } catch (error) {
       console.error("error fetching Bookmarks:", error);
@@ -36,13 +42,18 @@ export function Use_Bookmarks() {
     }
   };
 
-  const Add_Bookmark = async (Surah_ID: number, Ayah_ID?: number, Note?: string) => {
+  const Add_Bookmark = async (
+    Surah_ID: number,
+    Ayah_ID?: number,
+    Note?: string
+  ) => {
     if (!User) {
-      Toast({
+      Toast.show({
         title: "Sign in required",
         description: "Please sign in to bookmark Ayaat",
         variant: "destructive",
       });
+
       return false;
     }
 
@@ -55,21 +66,24 @@ export function Use_Bookmarks() {
       });
 
       if (error) throw error;
-      
-      Toast({
+
+      Toast.show({
         title: "Bookmark added",
         description: "Ayah has been bookmarked",
       });
-      
+
       await Fetch_Bookmarks();
+
       return true;
     } catch (error) {
       console.error("error adding bookmark:", error);
-      Toast({
+
+      Toast.show({
         title: "error",
         description: "Failed to add bookmark",
         variant: "destructive",
       });
+
       return false;
     }
   };
@@ -85,12 +99,13 @@ export function Use_Bookmarks() {
         .eq("User_ID", User.id);
 
       if (error) throw error;
-      
-      Toast({
+
+      Toast.show({
         title: "Bookmark removed",
       });
-      
+
       await Fetch_Bookmarks();
+
       return true;
     } catch (error) {
       console.error("error removing bookmark:", error);
@@ -100,14 +115,19 @@ export function Use_Bookmarks() {
 
   const Is_Bookmarked = (Surah_ID: number, Ayah_ID?: number) => {
     return Bookmarks.some(
-      (b) => b.Surah_ID === Surah_ID && (Ayah_ID ? b.Ayah_ID === Ayah_ID : true)
+      (b) =>
+        b.Surah_ID === Surah_ID &&
+        (Ayah_ID ? b.Ayah_ID === Ayah_ID : true)
     );
   };
 
   const Get_Bookmark_ID = (Surah_ID: number, Ayah_ID?: number) => {
     const bookmark = Bookmarks.find(
-      (b) => b.Surah_ID === Surah_ID && (Ayah_ID ? b.Ayah_ID === Ayah_ID : true)
+      (b) =>
+        b.Surah_ID === Surah_ID &&
+        (Ayah_ID ? b.Ayah_ID === Ayah_ID : true)
     );
+
     return bookmark?.id;
   };
 

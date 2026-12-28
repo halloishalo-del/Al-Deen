@@ -1,4 +1,3 @@
-
 import { Use_App } from "@Web/Context/App";
 import {
   Get_Translation,
@@ -8,23 +7,23 @@ import {
 
 export function Use_Translation() {
   const {
-    Current_Language,
-    Set_Current_Language,
+    Interface_Language,
+    Set_Interface_Language,
   } = Use_App();
 
-  const t = Get_Translation(Current_Language);
-  const Is_RTL = Is_RTL_Language(Current_Language);
+  const t = Get_Translation(Interface_Language);
+  const Is_RTL = Is_RTL_Language(Interface_Language);
   const dir = Is_RTL ? "rtl" : "ltr";
 
   const Set_Language = (language: string) => {
-    Set_Current_Language(language);
+    Set_Interface_Language(language);
   };
 
   return {
     t,
     Is_RTL,
     dir,
-    Current_Language,
+    Current_Language: Interface_Language,
     Set_Language,
   };
 }

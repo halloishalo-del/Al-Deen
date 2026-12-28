@@ -7,7 +7,7 @@ import { Switch } from "@Web/Component/UI/Switch";
 import { Slider } from "@Web/Component/UI/Slider";
 import { Class_Names } from "@/Library/Utility";
 import { Download, Copy, ChevronDown } from "lucide-react";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@Web/Component/UI/Select";
@@ -42,7 +42,7 @@ export function Render_Surah_Sidebar({
   Mode, Configuration, Set_Configuration, Surah_List, All_Ayaat, Is_Rendering, Render_Progress,
   Result_Url, Result_Size, Result_Extension, Embed_Snippet, Cancel_Reference, Handle_Render, On_File_Change, children
 }: Sidebar_Properties) {
-  
+
   const [Open_Sections, Set_Open_Sections] = useState<Record<string, boolean>>({
     output: true,
     background: true,
@@ -60,12 +60,9 @@ export function Render_Surah_Sidebar({
 
   return (
     <div className="flex flex-col h-full w-full m-0 p-0 overflow-hidden">
-      
       <div className="flex-1 w-full overflow-y-visible lg:overflow-y-auto m-0 p-0 lg:scrollbar-none lg:[&::-webkit-scrollbar]:hidden lg:[-ms-overflow-style:none] lg:[scrollbar-width:none] overscroll-contain touch-pan-y">
-        
         <div className="pt-14 pb-2 lg:pb-2 pl-0 pr-0 space-y-3 w-full m-0 p-0 box-border">
-          
-          {/* Output Section */}
+
           <Dropdown_Card title="Output" Is_Open={Open_Sections.output} On_Toggle={() => Toggle_Section("output")}>
             {Mode === "render" && (
               <>
@@ -101,7 +98,7 @@ export function Render_Surah_Sidebar({
             <Row label="Surah">
               <Select value={String(Configuration.Surah_ID)} onValueChange={(Value) => Set_Configuration((Previous) => ({ ...Previous, Surah_ID: parseInt(Value), Ayah_Start: 1, Ayah_End: 1 }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-72">
+                <SelectContent>
                   {Surah_List.map((Item) => (
                     <SelectItem key={Item.id} value={String(Item.id)}>{Item.id}. {Item.English_Name}</SelectItem>
                   ))}
@@ -110,10 +107,11 @@ export function Render_Surah_Sidebar({
             </Row>
             <Row label="From Ayah">
               <Select value={String(Configuration.Ayah_Start)} onValueChange={(Value) => Set_Configuration((Previous) => {
-                const Start = parseInt(Value); return { ...Previous, Ayah_Start: Start, Ayah_End: Math.max(Start, Previous.Ayah_End) };
+                const Start = parseInt(Value);
+                return { ...Previous, Ayah_Start: Start, Ayah_End: Math.max(Start, Previous.Ayah_End) };
               })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-72">
+                <SelectContent>
                   {All_Ayaat.map((Item) => (
                     <SelectItem key={Item.Ayah_ID} value={String(Item.Ayah_ID)}>{Item.Ayah_ID}</SelectItem>
                   ))}
@@ -123,7 +121,7 @@ export function Render_Surah_Sidebar({
             <Row label="To Ayah">
               <Select value={String(Configuration.Ayah_End)} onValueChange={(Value) => Set_Configuration((Previous) => ({ ...Previous, Ayah_End: parseInt(Value) }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-72">
+                <SelectContent>
                   {All_Ayaat.filter((Item) => Item.Ayah_ID >= Configuration.Ayah_Start).map((Item) => (
                     <SelectItem key={Item.Ayah_ID} value={String(Item.Ayah_ID)}>{Item.Ayah_ID}</SelectItem>
                   ))}
@@ -132,12 +130,11 @@ export function Render_Surah_Sidebar({
             </Row>
           </Dropdown_Card>
 
-          {/* Background Section */}
           {Mode === "render" && (
             <Dropdown_Card title="Background" Is_Open={Open_Sections.background} On_Toggle={() => Toggle_Section("background")}>
               <Row label="Color">
                 <input type="color" value={Configuration.Bg_Color}
-                  On_Change={(Event) => Set_Configuration((Previous) => ({ ...Previous, Bg_Color: Event.target.value, Bg_Kind: "color" }))}
+                  onChange={(Event) => Set_Configuration((Previous) => ({ ...Previous, Bg_Color: Event.target.value, Bg_Kind: "color" }))}
                   className="h-8 w-full rounded border-0 bg-transparent cursor-pointer" />
               </Row>
               <Row label="Image">
@@ -149,17 +146,19 @@ export function Render_Surah_Sidebar({
             </Dropdown_Card>
           )}
 
-          {/* Embed Dimensions */}
           {Mode === "embed" && (
             <Dropdown_Card title="Size" Is_Open={Open_Sections.size} On_Toggle={() => Toggle_Section("size")}>
-              <Row label="width"><Input type="number" value={Configuration.width}
-                On_Change={(Event) => Set_Configuration((Previous) => ({ ...Previous, width: Math.max(120, parseInt(Event.target.value || "0") || 0) }))} /></Row>
-              <Row label="height"><Input type="number" value={Configuration.height}
-                On_Change={(Event) => Set_Configuration((Previous) => ({ ...Previous, height: Math.max(120, parseInt(Event.target.value || "0") || 0) }))} /></Row>
+              <Row label="width">
+                <Input type="number" value={Configuration.width}
+                  On_Change={(Event) => Set_Configuration((Previous) => ({ ...Previous, width: Math.max(120, parseInt(Event.target.value || "0") || 0) }))} />
+              </Row>
+              <Row label="height">
+                <Input type="number" value={Configuration.height}
+                  On_Change={(Event) => Set_Configuration((Previous) => ({ ...Previous, height: Math.max(120, parseInt(Event.target.value || "0") || 0) }))} />
+              </Row>
             </Dropdown_Card>
           )}
 
-          {/* Colors */}
           <Dropdown_Card title="Colors" Is_Open={Open_Sections.colors} On_Toggle={() => Toggle_Section("colors")}>
             <Toggle_Row label="Auto contrast" value={Configuration.Auto_Contrast} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Auto_Contrast: Value }))} />
             <Color_Row label="Arabic" value={Configuration.Arabic_Color} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Arabic_Color: Value }))} />
@@ -168,7 +167,6 @@ export function Render_Surah_Sidebar({
             <Color_Row label="Highlight" value={Configuration.Highlight_Color} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Highlight_Color: Value }))} />
           </Dropdown_Card>
 
-          {/* Positioning */}
           <Dropdown_Card title="Positioning" Is_Open={Open_Sections.positioning} On_Toggle={() => Toggle_Section("positioning")}>
             <Row label="Arabic">
               <Select value={Configuration.Arabic_Position} onValueChange={(Value: Position) => Set_Configuration((Previous) => ({ ...Previous, Arabic_Position: Value }))}>
@@ -196,7 +194,6 @@ export function Render_Surah_Sidebar({
             </Row>
           </Dropdown_Card>
 
-          {/* Overlays */}
           <Dropdown_Card title="Overlays" Is_Open={Open_Sections.overlays} On_Toggle={() => Toggle_Section("overlays")}>
             <Toggle_Row label="Show Lines" value={Configuration.Show_Lines} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Show_Lines: Value }))} />
             {Configuration.Show_Lines && (
@@ -210,20 +207,21 @@ export function Render_Surah_Sidebar({
             )}
           </Dropdown_Card>
 
-          {/* Media & Assets */}
           {Mode === "render" && (
             <Dropdown_Card title="Intro, Outro & Logo" Is_Open={Open_Sections.media} On_Toggle={() => Toggle_Section("media")}>
               <Toggle_Row label="Add Intro" value={Configuration.Add_Intro} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Add_Intro: Value }))} />
               {Configuration.Add_Intro && (
                 <Input type="file" accept="video/*" On_Change={(Event) => {
-                  const Selected_File = Event.target.files?.[0]; if (!Selected_File) return;
+                  const Selected_File = Event.target.files?.[0];
+                  if (!Selected_File) return;
                   Set_Configuration((Previous) => ({ ...Previous, Intro_Url: URL.createObjectURL(Selected_File) }));
                 }} className="text-xs mt-1 mb-2" />
               )}
               <Toggle_Row label="Add Outro" value={Configuration.Add_Outro} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Add_Outro: Value }))} />
               {Configuration.Add_Outro && (
                 <Input type="file" accept="video/*" On_Change={(Event) => {
-                  const Selected_File = Event.target.files?.[0]; if (!Selected_File) return;
+                  const Selected_File = Event.target.files?.[0];
+                  if (!Selected_File) return;
                   Set_Configuration((Previous) => ({ ...Previous, Outro_Url: URL.createObjectURL(Selected_File) }));
                 }} className="text-xs mt-1 mb-3" />
               )}
@@ -245,7 +243,6 @@ export function Render_Surah_Sidebar({
             </Dropdown_Card>
           )}
 
-          {/* Embed configurations */}
           {Mode === "embed" && (
             <Dropdown_Card title="Embed Options" Is_Open={Open_Sections.embed} On_Toggle={() => Toggle_Section("embed")}>
               <Toggle_Row label="Audio Playback" value={Configuration.Audio_Playback} On_Change={(Value) => Set_Configuration((Previous) => ({ ...Previous, Audio_Playback: Value }))} />
@@ -256,7 +253,6 @@ export function Render_Surah_Sidebar({
             </Dropdown_Card>
           )}
 
-          {/* Actions Panel */}
           <div className="pt-2 w-full space-y-2 m-0 p-0">
             {Mode === "render" ? (
               <>
@@ -286,12 +282,13 @@ export function Render_Surah_Sidebar({
             ) : (
               <Button className="w-full gap-2 font-medium shadow-sm" onClick={() => {
                 navigator.clipboard?.writeText(Embed_Snippet);
-                Toast({ title: "Embed snippet copied" });
-              }}><Copy className="h-4 w-4" /> Copy Embed Snippet</Button>
+                Toast.show({ title: "Embed snippet copied" });
+              }}>
+                <Copy className="h-4 w-4" /> Copy Embed Snippet
+              </Button>
             )}
           </div>
 
-          {/* Preview Section */}
           {children && (
             <div className="block lg:hidden w-full pt-6 border-t border-border/20 m-0 pb-2">
               <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-3">
@@ -300,15 +297,14 @@ export function Render_Surah_Sidebar({
               {children}
             </div>
           )}
-
         </div>
       </div>
     </div>
   );
 }
 
-function Dropdown_Card({ 
-  title, children, Is_Open, On_Toggle 
+function Dropdown_Card({
+  title, children, Is_Open, On_Toggle
 }: { title: string; children: React.ReactNode; Is_Open: boolean; On_Toggle: () => void }) {
   return (
     <div className="rounded-xl border border-border/40 bg-card/40 overflow-hidden transition-all Duration-200 shadow-sm w-full m-0 p-0">
@@ -320,7 +316,7 @@ function Dropdown_Card({
         <span>{title}</span>
         <ChevronDown className={Class_Names("h-4 w-4 transition-transform Duration-200", Is_Open ? "rotate-180" : "")} />
       </button>
-      
+
       <div className={Class_Names("transition-all Duration-200 ease-in-out w-full m-0", Is_Open ? "p-3 h-auto opacity-100 block" : "h-0 opacity-0 hidden")}>
         {children}
       </div>
@@ -350,7 +346,7 @@ function Color_Row({ label, value, On_Change }: { label: string; value: string; 
   return (
     <div className="grid grid-cols-[110px_1fr] items-center gap-2 mb-2 last:mb-0 w-full m-0 p-0">
       <Label className="text-xs text-foreground/80">{label}</Label>
-      <input type="color" value={value} On_Change={(Event) => On_Change(Event.target.value)} className="h-8 w-full rounded border border-border/40 bg-transparent cursor-pointer" />
+      <input type="color" value={value} onChange={(Event) => On_Change(Event.target.value)} className="h-8 w-full rounded border border-border/40 bg-transparent cursor-pointer" />
     </div>
   );
 }

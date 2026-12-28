@@ -21,7 +21,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { supabase } from "@/Integration/supabase/client";
 import { Class_Names } from "@/Library/Utility";
 import { Use_Is_Mobile } from "@/Hook/Use-Mobile";
@@ -169,7 +169,11 @@ export default function AI() {
 
       Set_Typing_Target_State({ Thread_ID: Current_Thread_ID, Message_Index: Messages_Payload_List.length, Full_Content_Text: Reply_Content_Text, Shown_Length_Number: 0 });
     } catch (Captured_Error) {
-      Toast({ title: "AI error", description: (Captured_Error as error).message, variant: "destructive" });
+      Toast({
+  title: "AI error",
+  description: (Captured_Error as Error).message,
+  variant: "destructive",
+});
     } finally {
       Set_Is_Loading(false);
       setTimeout(() => Textarea_Element_Reference.current?.focus(), 0);
@@ -487,13 +491,13 @@ export default function AI() {
                               <RotateCcw className="h-3 w-3 mr-1" /> Regenerate
                             </Button>
                             <Button size="icon" variant="ghost" className="h-7 w-7"
-                              onClick={() => { navigator.clipboard.writeText(Message_Item.Content_Text); Toast({ title: "Copied" }); }}>
+                              onClick={() => { navigator.clipboard.writeText(Message_Item.Content_Text); Toast.show({ title: "Copied" }); }}>
                               <Copy className="h-3.5 w-3.5" />
                             </Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => Toast({ title: "Thanks for the feedback" })}>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => Toast.shw({ title: "Thanks for the feedback" })}>
                               <ThumbsUp className="h-3.5 w-3.5" />
                             </Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => Toast({ title: "Thanks for the feedback" })}>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => Toast.show({ title: "Thanks for the feedback" })}>
                               <ThumbsDown className="h-3.5 w-3.5" />
                             </Button>
                           </>

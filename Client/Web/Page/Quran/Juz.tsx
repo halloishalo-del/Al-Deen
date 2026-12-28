@@ -1,3 +1,4 @@
+
 import { useParams } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { Layout } from "@Web/Component/UI/Layout/Index";
@@ -7,7 +8,7 @@ import { Container } from "@Web/Component/UI/Container";
 import { Button } from "@Web/Component/UI/Button";
 import { Segment_Renderer } from "@Web/Component/Quran/Segment-Renderer";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
-import { Use_Audio } from "@Web/Context/Audio";
+import { Use_App } from "@Web/Context/App";
 import { useQuery } from "@tanstack/react-query";
 
 // ============================================================================
@@ -24,17 +25,17 @@ async function Fetch_Quran_Corpus_From_Backend() {
 // ============================================================================
 function parseClientJuzSegments(juzMapEntry: string | undefined): any[] | null {
   if (!juzMapEntry) return null;
-  
-  const Segments = juzMapEntry.split('|');
+
+  const Segments = juzMapEntry.split("|");
   const result: any[] = [];
-  
+
   for (const Segment of Segments) {
-    const [start, end] = Segment.split('-');
+    const [start, end] = Segment.split("-");
     if (!start || !end) continue;
-    
-    const [Start_Surah, Start_Ayah] = start.split(':').map(Number);
-    const [End_Surah, End_Ayah] = end.split(':').map(Number);
-    
+
+    const [Start_Surah, Start_Ayah] = start.split(":").map(Number);
+    const [End_Surah, End_Ayah] = end.split(":").map(Number);
+
     result.push({
       Surah: Start_Surah,
       Start_Ayah,
@@ -42,7 +43,7 @@ function parseClientJuzSegments(juzMapEntry: string | undefined): any[] | null {
       End_Ayah
     });
   }
-  
+
   return result.length > 0 ? result : null;
 }
 
@@ -51,13 +52,24 @@ export default function Juz() {
   const juzNumber = parseInt(juzParam || "1", 10);
 
   // Ingest entire data block from the distributed backend network cache
-  const { data: Corpus, Is_Loading_Corpus_Data: Is_Corpus_Loading, error } = useQuery({
+  const {
+    data: Corpus,
+    Is_Loading_Corpus_Data: Is_Corpus_Loading,
+    error
+  } = useQuery({
     queryKey: ["Quran_Corpus_Backend"],
     queryFn: Fetch_Quran_Corpus_From_Backend,
     staleTime: 1000 * 60 * 30, // Keep cached client-side for 30 Minutes
   });
 
-  const { Is_Playing, Is_Loading_Corpus_Data: Is_Audio_Loading, Play_Ayah_Audio, Toggle_Play_Pause, stop } = Use_Audio();
+  const {
+    Is_Playing,
+    Is_Loading_Corpus_Data: Is_Audio_Loading,
+    Play_Ayah_Audio,
+    Toggle_Play_Pause,
+    stop
+  } = Use_App();
+
   const [showAudio, setShowAudio] = useState(false);
 
   // Extract structural Segments array safely from backend data string maps
@@ -127,6 +139,7 @@ export default function Juz() {
             )}
           </Button>
         </Container>
+
         <Segment_Renderer Segments={juzSegments} />
       </div>
 

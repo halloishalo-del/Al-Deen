@@ -10,6 +10,12 @@ import type { Move_Configuration } from "./Type/Move";
 /* Alle bekende transitietypes. Een nieuw type krijgt een eigen module in Type/. */
 export type Page_Transition_Type = "Expand_From_Element" | "Move";
 
+/** Route-relatie die een persistente coverlaag in de stack identificeert. */
+export interface Page_Transition_Route_Entry {
+  From_Path: string;
+  To_Path: string;
+}
+
 export const Page_Transition_Type_List: Page_Transition_Type[] = [
   "Expand_From_Element",
   "Move",
@@ -48,7 +54,10 @@ export interface Page_Transition_Origin {
 // wordt uit de huidige knop-configuratie gehaald.
 export interface Transition_Look {
   Variant?: Button_Variant;
+  /** Theme of the clicked button / transition start. */
   Theme?: Theme_Mode;
+  /** Effective destination-cover theme, persisted after the provider applies its route rules. */
+  Target_Theme?: Theme_Mode;
   State?: Button_State;
   Color?: string;
   Text_Color?: string;
@@ -57,6 +66,7 @@ export interface Transition_Look {
   Target_Position?: Page_Transition_Origin | null;
   // Viewport-rect waarop de overlay geklipt wordt (bijv. de settings-container).
   Clip_Rect?: Page_Transition_Origin | null;
+  /** Explicitly invert Theme. Normally the provider infers this from an active cover. */
   Opposite_Theme?: boolean;
 }
 
@@ -82,6 +92,7 @@ export interface Transition_Overlay_Properties<Configuration> {
   Start_Extra: Overlay_Extra_Style;
   Mode: Overlay_Mode;
   Configuration: Configuration;
+  Enabled: boolean;
   On_Open_Done: () => void;
   On_Close_Done: () => void;
 }

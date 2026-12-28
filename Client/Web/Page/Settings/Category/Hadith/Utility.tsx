@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Minus, Plus, Check, ChevronDown, ArrowLeft } from "lucide-react";
 import { Button } from "@Web/Component/UI/Button";
 import { Container } from "@Web/Component/UI/Container";
-import { Tooltip, Tooltip_Content, Tooltip_Trigger, Tooltip_Provider } from "@Web/Component/UI/Tooltip";
+import { Tooltip, Tooltip_Content, Tooltip_Trigger, Tooltip_Provider } from "@Web/Component/UI/Tooltip/Index";
 import { Class_Names } from "@/Library/Utility";
 import {
   Dropdown_Menu, Dropdown_Menu_Content,

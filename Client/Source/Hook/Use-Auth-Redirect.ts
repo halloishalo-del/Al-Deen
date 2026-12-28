@@ -1,8 +1,8 @@
-import { Use_Auth } from "@Web/Context/Auth";
-import { Toast } from "@/Hook/Use-Toast";
+import { Use_App } from "@Web/Context/App";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 
 function notifySignIn(action?: string) {
-  Toast({
+  Toast.show({
     title: "Sign in required",
     description: action
       ? `Please sign in to ${action}`
@@ -12,16 +12,20 @@ function notifySignIn(action?: string) {
 }
 
 export function useAuthRedirect() {
-  const { User } = Use_Auth();
+  const { User } = Use_App();
 
   const requireAuth = (action?: string) => {
     if (!User) {
       notifySignIn(action);
       return false;
     }
+
     return true;
   };
 
-  return { User, requireAuth, checkAuthWithToast: requireAuth };
+  return {
+    User,
+    requireAuth,
+    checkAuthWithToast: requireAuth,
+  };
 }
-

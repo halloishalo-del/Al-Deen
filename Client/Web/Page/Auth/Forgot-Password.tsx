@@ -5,12 +5,12 @@ import { Mail, ArrowLeft } from "lucide-react";
 import { Container } from "@Web/Component/UI/Container";
 import { Button } from "@Web/Component/UI/Button";
 import { Input } from "@Web/Component/UI/Input";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { supabase } from "@/Integration/supabase/client";
 import { z } from "zod";
 
 const Email_Validation_Schema = z.object({
-  Email_Address_Input: z.string().email("Please enter a valid Email_Address_Input address"),
+  Email_Address_Input: z.string().email("Please enter a valid email address"),
 });
 
 export default function Forgot_Password() {
@@ -36,8 +36,8 @@ export default function Forgot_Password() {
     Set_Is_Loading(false);
 
     if (error) {
-      Toast({
-        title: "error",
+      Toast.show({
+        title: "Error",
         description: error.message,
         variant: "destructive",
       });
@@ -47,7 +47,6 @@ export default function Forgot_Password() {
     Set_Is_Form_Submitted(true);
   };
 
-  // Success state – same clean Container, no icon, minimal text
   if (Is_Form_Submitted) {
     return (
       <Layout>
@@ -55,11 +54,11 @@ export default function Forgot_Password() {
           <div className="space-y-2">
             <h1 className="text-2xl font-bold text-foreground">Check Your Email</h1>
             <p className="text-sm text-muted-foreground">
-              We've sent a Password_Val reset link to <strong>{Email_Address_Input}</strong>
+              We've sent a password reset link to <strong>{Email_Address_Input}</strong>
             </p>
           </div>
           <p className="text-xs text-muted-foreground">
-            Didn't receive the Email_Address_Input? Check your spam folder or try again.
+            Didn't receive the email? Check your spam folder or try again.
           </p>
           <Link to="/Sign-In">
             <Button variant="outline" className="w-full font-bold gap-2">
@@ -75,12 +74,11 @@ export default function Forgot_Password() {
   return (
     <Layout>
       <Container className="w-full max-w-md mx-auto !rounded-[48px] p-8 sm:p-10 mt-0 space-y-6">
-        {/* Form */}
         <form onSubmit={Handle_Form_Submission} className="space-y-4">
           <div className="relative">
-            <Mail className="absolute left-4 Top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
+            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
             <Input
-              type="Email_Address_Input"
+              type="email"
               placeholder="Email"
               value={Email_Address_Input}
               On_Change={(e) => Set_Email_Address_Input(e.target.value)}
@@ -88,9 +86,7 @@ export default function Forgot_Password() {
               disabled={Is_Loading_Corpus_Data}
             />
           </div>
-          {error && (
-            <p className="text-xs text-destructive">{error}</p>
-          )}
+          {error && <p className="text-xs text-destructive">{error}</p>}
 
           <Button
             type="submit"
@@ -98,7 +94,7 @@ export default function Forgot_Password() {
             variant="outline"
             className="w-full font-bold"
           >
-            Send Reset Link
+            {Is_Loading_Corpus_Data ? "Sending..." : "Send Reset Link"}
           </Button>
         </form>
 

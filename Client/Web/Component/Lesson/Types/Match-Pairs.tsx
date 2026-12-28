@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@Web/Component/UI/button";
+import { Button } from "@Web/Component/UI/Button/Index";
 import { Class_Names } from "@/Library/Utility";
 import { shuffle, type Exercise_Properties } from "./Shared";
 
@@ -43,39 +43,38 @@ export function Match_Pairs_Exercise({ step, onResult }: Exercise_Properties) {
   }, [matched, pairs.length, Wrong, onResult]);
 
   const cell = (
-    text: string, 
-    index: number, 
-    side: "left" | "right", 
-    selected: boolean, 
-    done: boolean, 
+    text: string,
+    index: number,
+    side: "left" | "right",
+    selected: boolean,
+    done: boolean,
     onClick: () => void
   ) => {
-    const isMismatched = mismatchPair !== null && (side === "left" ? mismatchPair.left === index : mismatchPair.right === index);
+    const isMismatched =
+      mismatchPair !== null &&
+      (side === "left" ? mismatchPair.left === index : mismatchPair.right === index);
 
-    // Initial default: Transparent/White background, black text (#000000)
-    let color = "transparent";
-    let textColor = "#000000";
-
-    if (selected) {
-      // Selected: Black background, white text (#ffffff)
-      color = "#000000";
-      textColor = "#ffffff";
-    }
+    let color: string | undefined;
+    let textColor: string | undefined;
 
     if (isMismatched) {
       // Flash red on incorrect pair match
       color = "#ef4444";
       textColor = "#ffffff";
+    } else if (selected) {
+      // Selected: Black background, white text (#ffffff)
+      color = "#000000";
+      textColor = "#ffffff";
     }
 
     return (
       <Button
-        OnClick={onClick}
+        On_Click={onClick}
         Disabled={done || isMismatched}
         Label={text}
         Color={color}
-        TextColor={textColor}
-        className={Class_Names(
+        Text_Color={textColor}
+        Class_Name_String={Class_Names(
           "px-3 py-3 rounded-[12px] border-2 border-black font-semibold text-sm transition-all w-full",
           done && "opacity-0 pointer-events-none", // Hide button when pair is matched
           isMismatched && "border-red-500 animate-shake",

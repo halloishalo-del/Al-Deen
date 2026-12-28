@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { Use_Translation } from "@/Hook/Use-Translation";
-import type { UI_Navigation_ID } from "@Web/Context/UI_Storage";
+import type { UI_Navigation_ID } from "@Web/Context/UI/Types";
 import { Segmented_Control } from "@Web/Component/UI/Segmented_Control/Index";
 import { Get_Navigation_Items, Get_Pinned_Navigation_Items } from "./Navigation";
 

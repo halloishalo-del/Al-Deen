@@ -8,7 +8,7 @@ import React, {
 } from "react";
 import { motion } from "framer-motion";
 import { Class_Names } from "@/Library/Utility";
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Index";
 import {
   Use_Page_Transition_Optional,
   Use_Transition_Navigate,
@@ -18,7 +18,10 @@ import type {
   Button_State,
   Theme_Mode,
 } from "./Types";
-import { Use_Cover_Surface } from "@Web/Component/UI/Page_Transition/Cover_Surface";
+import {
+  Cover_Surface_Slot,
+  Use_Cover_Surface,
+} from "@Web/Component/UI/Page_Transition/Cover_Surface";
 import { Default_Button_Configuration } from "./Preset/Default";
 import { Fluid, type Gooey_Configuration } from "./Fluid";
 
@@ -58,6 +61,8 @@ export interface Button_Properties {
    */
   Expanded_Height?: number;
   Expanded_Content?: React.ReactNode;
+  /** Het paneel ligt over de knop heen: samen vormen ze één container. */
+  Expanded_Covers_Button?: boolean;
 }
 
 const Default_Fluid: Gooey_Configuration =
@@ -181,6 +186,7 @@ export const Button: React.FC<Button_Properties> = ({
   Type = "button",
   Expanded_Height = 0,
   Expanded_Content,
+  Expanded_Covers_Button = false,
 }) => {
   const UI = Use_UI();
   const Transition = Use_Page_Transition_Optional();
@@ -344,6 +350,14 @@ export const Button: React.FC<Button_Properties> = ({
   const Has_Expansion =
     Expanded_Content !== undefined && Expanded_Content !== null;
   const Is_Expanded = Expanded_Height > 0.5;
+  const Is_Covered_By_Panel = Expanded_Covers_Button && Has_Expansion;
+
+  // De knop verdwijnt zonder mouseleave, dus hover en press zelf resetten.
+  useEffect(() => {
+    if (!Is_Covered_By_Panel) return;
+    Set_Is_Hovered(false);
+    Set_Is_Pressed(false);
+  }, [Is_Covered_By_Panel]);
 
   const Fluid_Wanted =
     !Is_System_Renderer && !!Configuration?.Gooey?.Enabled;
@@ -408,7 +422,7 @@ export const Button: React.FC<Button_Properties> = ({
     const Observer = new ResizeObserver(Update_Measurements);
     Observer.observe(Element);
     return () => Observer.disconnect();
-  }, [Label, Icon, Size, Padding.Top, Padding.Right, Padding.Bottom, Padding.Left, Width, Height, Is_System_Renderer]);
+  }, [Label, Icon, Size, Padding.Top, Padding.Right, Padding.Bottom, Padding.Left, Width, Height, Is_System_Renderer, Is_Covered_By_Panel]);
 
   const Handle_Pointer_Enter = () => {
     const Rectangle = Button_Reference.current?.getBoundingClientRect();
@@ -475,30 +489,36 @@ export const Button: React.FC<Button_Properties> = ({
           zIndex: Has_Expansion ? 40 : undefined,
         }}
       >
-        <button
-          ref={Button_Reference}
-          type={Type}
-          disabled={Disabled}
-          aria-label={Resolved_Aria_Label}
-          aria-pressed={Aria_Pressed}
-          aria-expanded={Aria_Expanded}
-          aria-controls={Aria_Controls}
-          onClick={Handle_Click}
-          style={Native_Style}
-        >
-          {Icon}
-          {Label}
-        </button>
+        {Is_Covered_By_Panel ? (
+          // Neemt de hoogte van de container in, zodat wat eronder staat opschuift.
+          <div style={{ width: Actual_Width ?? "100%", height: Actual_Height + Expanded_Height }} />
+        ) : (
+          <button
+            ref={Button_Reference}
+            data-button-theme={Native_Color_Mode}
+            type={Type}
+            disabled={Disabled}
+            aria-label={Resolved_Aria_Label}
+            aria-pressed={Aria_Pressed}
+            aria-expanded={Aria_Expanded}
+            aria-controls={Aria_Controls}
+            onClick={Handle_Click}
+            style={Native_Style}
+          >
+            {Icon}
+            {Label}
+          </button>
+        )}
 
         {/* System: geen Fluid, het paneel opent met native kleuren. */}
         {Has_Expansion && (
           <div
             style={{
               position: "absolute",
-              top: "100%",
+              top: Is_Covered_By_Panel ? 0 : "100%",
               left: 0,
               width: "100%",
-              height: `${Expanded_Height}px`,
+              height: `${Expanded_Height + (Is_Covered_By_Panel ? Actual_Height : 0)}px`,
               overflow: "hidden",
               boxSizing: "border-box",
               zIndex: 40,
@@ -597,148 +617,172 @@ export const Button: React.FC<Button_Properties> = ({
         </div>
       )}
 
-      <motion.button
-        ref={Button_Reference}
-        type={Type}
-        disabled={Disabled}
-        aria-label={Resolved_Aria_Label}
-        aria-pressed={Aria_Pressed}
-        aria-expanded={Aria_Expanded}
-        aria-controls={Aria_Controls}
-        className={Class_Names(
-          "flex items-center justify-center shrink-0 relative select-none cursor-pointer overflow-hidden",
-          Class_Name_String
-        )}
-        style={{
-          width: Actual_Width ? `${Actual_Width}px` : "100%",
-          height: Height ? `${Height}px` : "auto",
-          minHeight: `${Fallback_Min_Height}px`,
-          borderRadius: `${Resolved_Border_Radius}px`,
-          backgroundColor: Body_Is_Drawn ? "transparent" : Resolved_Background_Color,
-          border: Resolved_Has_Border ? `2px solid ${Resolved_Border_Color}` : "none",
-          boxShadow: Resolved_Shadow,
-          paddingTop: `${Padding.Top}px`,
-          paddingRight: `${Padding.Right}px`,
-          paddingBottom: `${Padding.Bottom}px`,
-          paddingLeft: `${Padding.Left}px`,
-          marginTop: `${Margin.Top}px`,
-          marginRight: `${Margin.Right}px`,
-          marginBottom: `${Margin.Bottom}px`,
-          marginLeft: `${Margin.Left}px`,
-          transform: Resolved_Transform,
-          filter:
-            Fluid_Configuration_Data.Enabled && !Show_Fluid
-              ? `url(#gooey-filter-${Filter_Identifier})`
-              : "none",
-          transition: Resolved_Transition,
-          ...Style_Properties,
-        }}
-        onMouseEnter={Handle_Pointer_Enter}
-        onMouseLeave={() => {
-          Set_Is_Hovered(false);
-          Set_Is_Pressed(false);
-        }}
-        onMouseDown={() => Set_Is_Pressed(true)}
-        onMouseUp={() => Set_Is_Pressed(false)}
-        onTouchStart={() => {
-          Set_Is_Hovered(true);
-          Set_Is_Pressed(true);
-        }}
-        onTouchEnd={() => {
-          Set_Is_Hovered(false);
-          Set_Is_Pressed(false);
-        }}
-        onClick={Handle_Click}
-      >
-        {Combined_Backdrop_Filter && (
-          <span
-            aria-hidden="true"
-            data-layer="before"
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: 0,
-              borderRadius: "inherit",
-              backgroundColor: "transparent",
-              backdropFilter: Combined_Backdrop_Filter,
-              WebkitBackdropFilter: Configuration?.Glass_Backdrop_Filter || undefined,
-              pointerEvents: "none",
-            }}
-          />
-        )}
-
-        {Glass_Inner_Shadow && (
-          <span
-            aria-hidden="true"
-            data-layer="after"
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: 1,
-              borderRadius: "inherit",
-              boxShadow: Glass_Inner_Shadow,
-              pointerEvents: "none",
-            }}
-          />
-        )}
-
-        <span
-          style={{
-            position: "relative",
-            zIndex: 10,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            color: Resolved_Text_Color,
-            fontWeight: Typography?.Font_Weight ?? 700,
-            fontSize: Resolved_Font_Size,
-            lineHeight: Typography?.Line_Height ?? 1.2,
-            letterSpacing: Typography?.Letter_Spacing ?? "0.05em",
-            textTransform: Typography?.Text_Transform ?? "uppercase",
-            textAlign: "center",
-            transform: Is_Pressed ? "scale(0.94)" : "scale(1)",
-            transition: "transform 0.15s ease",
-            pointerEvents: "none",
-          }}
-        >
-          {Icon && (
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: Icon_Scale,
-                width: "1.2em",
-                height: "1.2em",
-                flexShrink: 0,
-              }}
-            >
-              {Icon}
-            </span>
+      {Is_Covered_By_Panel ? (
+        // Neemt de hoogte van de container in, zodat wat eronder staat opschuift.
+        <div style={{ width: Actual_Width ?? "100%", height: Actual_Height + Expanded_Height }} />
+      ) : (
+        <motion.button
+          ref={Button_Reference}
+          data-button-theme={Active_Theme_Key}
+          type={Type}
+          disabled={Disabled}
+          aria-label={Resolved_Aria_Label}
+          aria-pressed={Aria_Pressed}
+          aria-expanded={Aria_Expanded}
+          aria-controls={Aria_Controls}
+          className={Class_Names(
+            "flex items-center justify-center shrink-0 relative select-none cursor-pointer overflow-hidden",
+            Class_Name_String
           )}
-          {Label && <span>{Label}</span>}
-        </span>
-      </motion.button>
+          style={{
+            width: Actual_Width ? `${Actual_Width}px` : "100%",
+            height: Height ? `${Height}px` : "auto",
+            minHeight: `${Fallback_Min_Height}px`,
+            borderRadius: `${Resolved_Border_Radius}px`,
+            backgroundColor: Body_Is_Drawn ? "transparent" : Resolved_Background_Color,
+            border: Resolved_Has_Border ? `2px solid ${Resolved_Border_Color}` : "none",
+            boxShadow: Resolved_Shadow,
+            paddingTop: `${Padding.Top}px`,
+            paddingRight: `${Padding.Right}px`,
+            paddingBottom: `${Padding.Bottom}px`,
+            paddingLeft: `${Padding.Left}px`,
+            marginTop: `${Margin.Top}px`,
+            marginRight: `${Margin.Right}px`,
+            marginBottom: `${Margin.Bottom}px`,
+            marginLeft: `${Margin.Left}px`,
+            transform: Resolved_Transform,
+            filter:
+              Fluid_Configuration_Data.Enabled && !Show_Fluid
+                ? `url(#gooey-filter-${Filter_Identifier})`
+                : "none",
+            transition: Resolved_Transition,
+            ...Style_Properties,
+          }}
+          onMouseEnter={Handle_Pointer_Enter}
+          onMouseLeave={() => {
+            Set_Is_Hovered(false);
+            Set_Is_Pressed(false);
+          }}
+          onMouseDown={() => Set_Is_Pressed(true)}
+          onMouseUp={() => Set_Is_Pressed(false)}
+          onTouchStart={() => {
+            Set_Is_Hovered(true);
+            Set_Is_Pressed(true);
+          }}
+          onTouchEnd={() => {
+            Set_Is_Hovered(false);
+            Set_Is_Pressed(false);
+          }}
+          onClick={Handle_Click}
+        >
+          {Combined_Backdrop_Filter && (
+            <span
+              aria-hidden="true"
+              data-layer="before"
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 0,
+                borderRadius: "inherit",
+                backgroundColor: "transparent",
+                backdropFilter: Combined_Backdrop_Filter,
+                WebkitBackdropFilter: Configuration?.Glass_Backdrop_Filter || undefined,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+
+          {Glass_Inner_Shadow && (
+            <span
+              aria-hidden="true"
+              data-layer="after"
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 1,
+                borderRadius: "inherit",
+                boxShadow: Glass_Inner_Shadow,
+                pointerEvents: "none",
+              }}
+            />
+          )}
+
+          <span
+            style={{
+              position: "relative",
+              zIndex: 10,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              color: Resolved_Text_Color,
+              fontWeight: Typography?.Font_Weight ?? 700,
+              fontSize: Resolved_Font_Size,
+              lineHeight: Typography?.Line_Height ?? 1.2,
+              letterSpacing: Typography?.Letter_Spacing ?? "0.05em",
+              textTransform: Typography?.Text_Transform ?? "uppercase",
+              textAlign: "center",
+              transform: Is_Pressed ? "scale(0.94)" : "scale(1)",
+              transition: "transform 0.15s ease",
+              pointerEvents: "none",
+            }}
+          >
+            {Icon && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: Icon_Scale,
+                  width: "1.2em",
+                  height: "1.2em",
+                  flexShrink: 0,
+                }}
+              >
+                {Icon}
+              </span>
+            )}
+            {Label && <span>{Label}</span>}
+          </span>
+        </motion.button>
+      )}
 
       {Has_Expansion && (
         <div
           style={{
             position: "absolute",
-            top: Actual_Height,
+            top: Is_Covered_By_Panel ? 0 : Actual_Height,
             left: 0,
             width: "100%",
-            height: `${Expanded_Height}px`,
+            height: `${Expanded_Height + (Is_Covered_By_Panel ? Actual_Height : 0)}px`,
             overflow: "hidden",
             zIndex: 10,
             color: Resolved_Text_Color,
             // Tekent Fluid het lichaam, dan is het paneel transparant en zit
             // de kleur al in de gooey vorm. Anders krijgt het paneel zelf de kleur.
             backgroundColor: Body_Is_Drawn ? "transparent" : Resolved_Background_Color,
-            borderRadius: `0 0 ${Resolved_Border_Radius}px ${Resolved_Border_Radius}px`,
+            borderRadius: Is_Covered_By_Panel
+              ? `${Resolved_Border_Radius}px`
+              : `0 0 ${Resolved_Border_Radius}px ${Resolved_Border_Radius}px`,
+            boxShadow:
+              Is_Covered_By_Panel && !Body_Is_Drawn ? Resolved_Shadow : undefined,
           }}
         >
-          {Expanded_Content}
+          {/* De container is zelf een vlak: knoppen erin krijgen het
+              tegenovergestelde thema van de container. Null = overerven. */}
+          <Cover_Surface_Slot
+            value={
+              Is_Covered_By_Panel
+                ? {
+                    Is_Dark: Active_Theme_Key !== "Dark",
+                    Is_Container: true,
+                    Text_Color: Resolved_Text_Color,
+                  }
+                : null
+            }
+          >
+            {Expanded_Content}
+          </Cover_Surface_Slot>
         </div>
       )}
     </div>

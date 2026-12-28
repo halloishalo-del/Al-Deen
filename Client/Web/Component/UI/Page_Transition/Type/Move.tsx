@@ -1,8 +1,22 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Use_UI } from "@Web/Context/UI";
 import type { Transition_Overlay_Properties } from "../Types";
-import { Get_Contrast_Color } from "./Expand_From_Element";
+// Lokale pure helper: Move mag niet runtime afhankelijk zijn van
+// Expand_From_Element. Die module importeert UI-context en kan via de
+// transition-provider terug naar deze registry leiden (circular dependency).
+const Get_Contrast_Color = (Color: string): string => {
+  const Hex = Color.replace("#", "");
+  const Full = Hex.length === 3
+    ? Hex.split("").map((Char) => Char + Char).join("")
+    : Hex;
+  if (!/^[0-9a-fA-F]{6}$/.test(Full)) return "#FFFFFF";
+
+  const R = parseInt(Full.slice(0, 2), 16);
+  const G = parseInt(Full.slice(2, 4), 16);
+  const B = parseInt(Full.slice(4, 6), 16);
+  const Luminance = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+  return Luminance > 0.5 ? "#000000" : "#FFFFFF";
+};
 
 /* ---------------------------------------------------------- */
 /* Configuratie                                               */
@@ -76,10 +90,10 @@ export const Move_Overlay = ({
   Icon,
   Mode,
   Configuration = Default_Move_Configuration.Light,
+  Enabled,
   On_Open_Done,
   On_Close_Done,
 }: Transition_Overlay_Properties<Move_Configuration>) => {
-  const { Page_Transition_Enabled } = Use_UI();
   const Panel_Ref = useRef<HTMLDivElement>(null);
   const Label_Ref = useRef<HTMLSpanElement>(null);
   const Animations_Ref = useRef<{ Panel: Animation; Text: Animation } | null>(null);
@@ -87,10 +101,10 @@ export const Move_Overlay = ({
   Latest.current = { On_Open_Done, On_Close_Done };
 
   useEffect(() => {
-    if (Page_Transition_Enabled) return;
+    if (Enabled) return;
     if (Mode === "open") Latest.current.On_Open_Done();
     else if (Mode === "close") Latest.current.On_Close_Done();
-  }, [Page_Transition_Enabled, Mode]);
+  }, [Enabled, Mode]);
 
   const Duration = Number.isFinite(Configuration.Duration)
     ? Math.max(1, Configuration.Duration)
@@ -154,7 +168,7 @@ export const Move_Overlay = ({
         Animations_Ref.current = null;
       }
     };
-  }, [Mode, Direction, Easing, BG_Color, Text_Color, Page_Transition_Enabled]);
+  }, [Mode, Direction, Easing, BG_Color, Text_Color, Enabled]);
 
   // Apply duration edits to the running animation without resetting its
   // currentTime. This works for both the entering and reversing phases.
@@ -165,7 +179,7 @@ export const Move_Overlay = ({
     Active.Text.effect?.updateTiming({ duration: Duration });
   }, [Duration]);
 
-  if (!Page_Transition_Enabled) return null;
+  if (!Enabled) return null;
 
   return createPortal(
     <div

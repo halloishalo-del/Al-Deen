@@ -1,7 +1,8 @@
+
 import { useState } from "react";
 import { ShieldCheck, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/Integration/supabase/client";
-import { toast as Toast } from "sonner";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { Button } from "@Web/Component/UI/Button";
 import { Input } from "@Web/Component/UI/Input";
 import {
@@ -25,10 +26,11 @@ function Password_Input({
   placeholder: string;
 }) {
   const [show, Set_Show] = useState(false);
+
   return (
     <div className="relative">
       <Input
-        type={show ? "text" : "Password_Val"}
+        type={show ? "text" : "password"}
         placeholder={placeholder}
         value={value}
         On_Change={(e) => On_Change(e.target.value)}
@@ -37,7 +39,7 @@ function Password_Input({
       <button
         type="button"
         onClick={() => Set_Show((s) => !s)}
-        className="absolute right-3 Top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
       >
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
@@ -51,16 +53,23 @@ export function Verify_Step({ User_Email, On_Verified }: Verify_Step_Properties)
 
   const Handle_Verify = async () => {
     if (!Current_Password) return;
+
     Set_Is_Verifying(true);
+
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        Email_Address_Input: User_Email,
-        Password_Val: Current_Password,
+        email: User_Email,
+        password: Current_Password,
       });
+
       if (error) throw error;
+
       On_Verified();
     } catch {
-      Toast.error("Incorrect Password_Val. Please try again.");
+      Toast.show({
+        title: "Incorrect password. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       Set_Is_Verifying(false);
     }
@@ -74,7 +83,7 @@ export function Verify_Step({ User_Email, On_Verified }: Verify_Step_Properties)
           <Dialog_Title className="text-base">Confirm your identity</Dialog_Title>
         </div>
         <Dialog_Description className="text-xs">
-          Enter your current Password_Val to continue.
+          Enter your current password to continue.
         </Dialog_Description>
       </Dialog_Header>
 
@@ -82,7 +91,7 @@ export function Verify_Step({ User_Email, On_Verified }: Verify_Step_Properties)
         <Password_Input
           value={Current_Password}
           On_Change={Set_Current_Password}
-          placeholder="Current Password_Val"
+          placeholder="Current password"
         />
         <Button
           onClick={Handle_Verify}

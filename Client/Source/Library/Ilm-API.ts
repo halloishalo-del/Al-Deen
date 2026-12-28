@@ -1,204 +1,197 @@
 import { Fetch_With_Cache_Fallback } from "./Service-Worker-Cache-Store.js";
-import {
+import type {
   Supported_Language,
   Vocabulary_Record,
   Grammar_Record,
   Lesson_Record,
+  Lesson_With_Content,
+  Alphabet_Record,
   Language_Corpus_Response,
   Language_Query_Options,
-  Alphabet_Record
+  Ilm_Resource,
 } from "./Ilm-Types.js";
 
 const BASE_URL = "/API/Ilm";
 
-type Lesson_List_Response =
-  | Lesson_Record[]
-  | { lessons?: Lesson_Record[] }
-  | Language_Corpus_Response;
-
 /**
- * Low-level query builder for the language part of the Ilm endpoint.
+ * Centrale client voor de Ilm API-route op de Express-server.
+ * Query-parameternamen volgen exact de serverroute: Resource, Language, Category, ...
  */
-export async function Fetch_Language_Data<T = any>(
-  lang: Supported_Language,
-  options: Language_Query_Options = {}
+export async function Fetch_Ilm_Data<T = unknown>(
+  resource: Ilm_Resource,
+  lang?: Supported_Language,
+  options: Language_Query_Options = {},
 ): Promise<T> {
-  const params = new URLSearchParams({ lang });
+  const params = new URLSearchParams({ Resource: resource });
 
-  if (options.type) params.set("type", options.type);
-  if (options.category) params.set("category", options.category);
-  if (options.subcategory) params.set("subcategory", options.subcategory);
-  if (options.level) params.set("level", options.level);
-  if (options.slug) params.set("slug", options.slug);
+  if (lang) params.set("Language", lang);
+  if (options.category) params.set("Category", options.category);
+  if (options.subcategory) params.set("Subcategory", options.subcategory);
+  if (options.slug) params.set("Slug", options.slug);
+  if (options.search) params.set("Search", options.search);
+  if (options.level) params.set("Level", options.level);
+  if (options.position !== undefined) params.set("Position", String(options.position));
+  if (options.availableCategories) params.set("Available-Categories", "true");
+  if (options.availableSubcategories) params.set("Available-Subcategories", "true");
+  if (options.availableLevels) params.set("Available-Levels", "true");
 
-  const requestUrl = `${BASE_URL}?${params.toString()}`;
-
-  return Fetch_With_Cache_Fallback<T>(requestUrl);
+  return Fetch_With_Cache_Fallback<T>(`${BASE_URL}?${params.toString()}`);
 }
 
-/**
- * Fetch full language bundle.
- */
+/** Haalt Vocabulary, Grammar en Lessons parallel op. */
 export async function Get_Full_Language_Corpus(
-  lang: Supported_Language
+  lang: Supported_Language,
 ): Promise<Language_Corpus_Response> {
-  const response =
-    await Fetch_Language_Data<Language_Corpus_Response>(lang);
-
-  return {
-    alphabet: response?.alphabet ?? [],
-    vocabulary: response?.vocabulary ?? [],
-    grammar: response?.grammar ?? [],
-    lessons: response?.lessons ?? []
-  };
+  const [vocabulary, grammar, lessons] = await Promise.all([
+    Get_Vocabulary_List(lang),
+    Get_Grammar_List(lang),
+    Get_Lessons_List(lang),
+  ]);
+  return { vocabulary, grammar, lessons };
 }
 
-/**
- * Fetch Vocabulary records.
- */
-export async function Get_Vocabulary_List(
+export function Get_Vocabulary_List(
   lang: Supported_Language,
   category?: string,
-  subcategory?: string
+  subcategory?: string,
 ): Promise<Vocabulary_Record[]> {
-  const response = await Fetch_Language_Data<{
-    vocabulary?: Vocabulary_Record[];
-  }>(lang, {
-    type: "vocabulary",
-    category,
-    subcategory
-  });
-
-  return response?.vocabulary ?? [];
+  return Fetch_Ilm_Data("Vocabulary", lang, { category, subcategory });
 }
 
-/**
- * Fetch single Vocabulary entry.
- */
-export async function Get_Vocabulary_Item(
+export function Get_Vocabulary_Item(
   lang: Supported_Language,
-  slug: string
+  slug: string,
 ): Promise<Vocabulary_Record> {
-  return Fetch_Language_Data<Vocabulary_Record>(lang, {
-    type: "vocabulary",
-    slug
-  });
+  return Fetch_Ilm_Data("Vocabulary", lang, { slug });
 }
 
-/**
- * Fetch Grammar records.
- */
-export async function Get_Grammar_List(
+export function Search_Vocabulary_List(
+  lang: Supported_Language,
+  search: string,
+  category?: string,
+  subcategory?: string,
+): Promise<Vocabulary_Record[]> {
+  return Fetch_Ilm_Data("Vocabulary", lang, { search, category, subcategory });
+}
+
+export async function Get_Vocabulary_Categories(
+  lang: Supported_Language,
+): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Categories: string[] }>(
+    "Vocabulary", lang, { availableCategories: true },
+  );
+  return response.Categories ?? [];
+}
+
+export async function Get_Vocabulary_Subcategories(
+  lang: Supported_Language,
+  category: string,
+): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Subcategories: string[] }>(
+    "Vocabulary", lang, { category, availableSubcategories: true },
+  );
+  return response.Subcategories ?? [];
+}
+
+export function Get_Grammar_List(
   lang: Supported_Language,
   category?: string,
-  subcategory?: string
+  subcategory?: string,
 ): Promise<Grammar_Record[]> {
-  const response = await Fetch_Language_Data<{
-    grammar?: Grammar_Record[];
-  }>(lang, {
-    type: "grammar",
-    category,
-    subcategory
-  });
-
-  return response?.grammar ?? [];
+  return Fetch_Ilm_Data("Grammar", lang, { category, subcategory });
 }
 
-/**
- * Fetch single Grammar entry.
- */
-export async function Get_Grammar_Item(
+export function Get_Grammar_Item(
   lang: Supported_Language,
-  slug: string
+  slug: string,
 ): Promise<Grammar_Record> {
-  return Fetch_Language_Data<Grammar_Record>(lang, {
-    type: "grammar",
-    slug
-  });
+  return Fetch_Ilm_Data("Grammar", lang, { slug });
 }
 
-/**
- * Fetch Lessons records.
- *
- * Supports both:
- * { lessons: [...] }
- * and:
- * [...]
- */
-export async function Get_Lessons_List(
+export function Search_Grammar_List(
   lang: Supported_Language,
-  level?: string
+  search: string,
+  category?: string,
+  subcategory?: string,
+): Promise<Grammar_Record[]> {
+  return Fetch_Ilm_Data("Grammar", lang, { search, category, subcategory });
+}
+
+export async function Get_Grammar_Categories(
+  lang: Supported_Language,
+): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Categories: string[] }>(
+    "Grammar", lang, { availableCategories: true },
+  );
+  return response.Categories ?? [];
+}
+
+export async function Get_Grammar_Subcategories(
+  lang: Supported_Language,
+  category: string,
+): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Subcategories: string[] }>(
+    "Grammar", lang, { category, availableSubcategories: true },
+  );
+  return response.Subcategories ?? [];
+}
+
+export function Get_Lessons_List(
+  lang: Supported_Language,
+  level?: string,
 ): Promise<Lesson_Record[]> {
-  const response =
-    await Fetch_Language_Data<Lesson_List_Response>(lang, {
-      type: "lessons",
-      level
-    });
-
-  const lessons = Array.isArray(response)
-    ? response
-    : response?.lessons ?? [];
-
-  if (!Array.isArray(lessons)) {
-    throw new Error("Invalid lessons response from Ilm API.");
-  }
-
-  return lessons;
+  return Fetch_Ilm_Data("Lessons", lang, { level });
 }
 
-/**
- * Fetch a single Lesson entry.
- */
-export async function Get_Lesson_Item(
+export function Get_Lesson_Item(
   lang: Supported_Language,
-  slug: string
-): Promise<Lesson_Record & { content: unknown }> {
-  return Fetch_Language_Data<Lesson_Record & {
-    content: unknown;
-  }>(lang, {
-    type: "lessons",
-    slug
-  });
+  slug: string,
+): Promise<Lesson_With_Content> {
+  return Fetch_Ilm_Data("Lessons", lang, { slug });
 }
 
-/**
- * Fetch Alphabet records (currently Arabic only).
- */
-export async function Get_Alphabet_List(
-  lang: Supported_Language
+export async function Get_Lesson_Levels(
+  lang: Supported_Language,
+): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Levels: string[] }>(
+    "Lessons", lang, { availableLevels: true },
+  );
+  return response.Levels ?? [];
+}
+
+export function Get_Alphabet_List(
+  lang: Supported_Language,
 ): Promise<Alphabet_Record[]> {
-  const response = await Fetch_Language_Data<{
-    alphabet?: Alphabet_Record[];
-  }>(lang, { type: "alphabet" });
-
-  return response?.alphabet ?? [];
+  return Fetch_Ilm_Data("Alphabet", lang);
 }
 
-/**
- * Fetch Islam lessons.
- */
-export async function Get_Islam_Lessons_List(
-  level?: string
+export function Get_Alphabet_Item(
+  lang: Supported_Language,
+  position: number,
+): Promise<Alphabet_Record> {
+  return Fetch_Ilm_Data("Alphabet", lang, { position });
+}
+
+export function Get_Islam_Lessons(
+  level?: string,
 ): Promise<Lesson_Record[]> {
-  const params = new URLSearchParams({ subject: "islam" });
-  if (level) params.set("level", level);
-
-  const response = await Fetch_With_Cache_Fallback<{
-    lessons?: Lesson_Record[];
-  }>(`${BASE_URL}?${params.toString()}`);
-
-  return response?.lessons ?? [];
+  return Fetch_Ilm_Data("Islam", undefined, { level });
 }
 
-/**
- * Fetch a single Islam lesson.
- */
-export async function Get_Islam_Lesson_Item(
-  slug: string
-): Promise<Lesson_Record & { content: unknown }> {
-  const params = new URLSearchParams({ subject: "islam", slug });
+export function Get_Islam_Lesson_Item(
+  slug: string,
+): Promise<Lesson_With_Content> {
+  return Fetch_Ilm_Data("Islam", undefined, { slug });
+}
 
-  return Fetch_With_Cache_Fallback<Lesson_Record & {
-    content: unknown;
-  }>(`${BASE_URL}?${params.toString()}`);
+export async function Get_Islam_Lesson_Levels(): Promise<string[]> {
+  const response = await Fetch_Ilm_Data<{ Levels: string[] }>(
+    "Islam", undefined, { availableLevels: true },
+  );
+  return response.Levels ?? [];
+}
+export function Get_Islam_Lessons_List(
+  level?: string,
+): Promise<Lesson_Record[]> {
+  return Fetch_Ilm_Data("Islam", undefined, { level });
 }

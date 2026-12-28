@@ -1,3 +1,5 @@
+
+// Ayah/Index.tsx
 import { useParams, useSearchParams, Link, useNavigate } from "react-router-dom";
 import { Layout } from "@Web/Component/UI/Layout/Index";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
@@ -7,7 +9,6 @@ import { Notes_Dialog } from "@Web/Component/Dialog/Notes";
 import { Share_Dialog } from "@Web/Component/Dialog/Share";
 import { Surah_Info_Dialog } from "@Web/Component/Dialog/Surah-Info";
 import { Use_App } from "@Web/Context/App";
-import { Use_Audio } from "@Web/Context/Audio";
 import { Use_Reading_Progress } from "@/Hook/Use-Reading-Progress";
 import { Use_Reading_Session } from "@/Hook/Use-Reading-Session";
 import { Use_Quran_Goals } from "@/Hook/Use-Quran-Goals";
@@ -96,12 +97,14 @@ const Ayah = () => {
     Set_Hide_Ayaat,
     Hide_Verse_Markers,
     Record_Audio_Enabled,
+    Is_Loading_Corpus_Data,
+    stop: Stop_Current_Audio,
+    Play_Full_Surah,
   } = Use_App();
 
   const Show_Transliteration = Selected_Ayah_Transliterator !== "None";
-  const { stop: Stop_Current_Audio, Play_Full_Surah } = Use_Audio();
 
-  const { data: Corpus, Is_Loading_Corpus_Data, error } = useQuery({
+  const { data: Corpus, isLoading: Is_Loading_Corpus_Query, error } = useQuery({
     queryKey: ["Quran_Corpus_Backend"],
     queryFn: Fetch_Quran_Corpus_From_Backend,
     staleTime: 1000 * 60 * 30,
@@ -260,7 +263,7 @@ const Ayah = () => {
 
   const Show_Header = Ayah_Number === 1;
 
-  if (Is_Loading_Corpus_Data || !Surah) {
+  if (Is_Loading_Corpus_Query || Is_Loading_Corpus_Data || !Surah) {
     return (
       <Layout Hide_Footer>
         <div className="w-full max-w-2xl mx-auto p-8 text-center animate-pulse space-y-4">

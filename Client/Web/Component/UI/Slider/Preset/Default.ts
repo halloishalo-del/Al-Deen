@@ -1,0 +1,5 @@
+import type { Slider_Theme_Configuration } from "../Types";
+export const Default_Slider_Configuration: Slider_Theme_Configuration = {
+ Light: { Track_Height: 6, Thumb_Size: 20, Track_Radius: 999, Track_Active: "#2563eb", Track_Inactive: "#d1d5db", Thumb_Color: "#ffffff", Thumb_Border: "#2563eb", Thumb_Border_Width: 2, Thumb_Shadow: "0 1px 4px rgba(0,0,0,.22)", Focus_Color: "#60a5fa", Focus_Width: 3, Animation_Duration: 120, Disabled_Opacity: .48, Show_Value: false, Value_Color: "#111827", Value_Font_Size: 13, Mark_Color: "#6b7280", Mark_Size: 5, Label_Color: "#111827", Label_Font_Size: 14 },
+ Dark: { Track_Height: 6, Thumb_Size: 20, Track_Radius: 999, Track_Active: "#60a5fa", Track_Inactive: "#374151", Thumb_Color: "#f9fafb", Thumb_Border: "#60a5fa", Thumb_Border_Width: 2, Thumb_Shadow: "0 1px 5px rgba(0,0,0,.45)", Focus_Color: "#93c5fd", Focus_Width: 3, Animation_Duration: 120, Disabled_Opacity: .48, Show_Value: false, Value_Color: "#f9fafb", Value_Font_Size: 13, Mark_Color: "#9ca3af", Mark_Size: 5, Label_Color: "#f9fafb", Label_Font_Size: 14 }
+};

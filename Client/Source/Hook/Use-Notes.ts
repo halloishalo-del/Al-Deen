@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/Integration/supabase/client";
-import { Use_Auth } from "@Web/Context/Auth";
-import { Toast } from "@/Hook/Use-Toast";
+import { Use_App } from "@Web/Context/App";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 
 interface Note {
   id: string;
@@ -14,14 +14,19 @@ interface Note {
 }
 
 export function Use_Notes() {
-  const { User } = Use_Auth();
+  const { User } = Use_App();
+
   const [Notes, Set_Notes] = useState<Note[]>([]);
   const [Is_Loading_Corpus_Data, Set_Is_Loading] = useState(false);
 
   const Fetch_Notes = async () => {
-    if (!User) return;
-    
+    if (!User) {
+      Set_Notes([]);
+      return;
+    }
+
     Set_Is_Loading(true);
+
     try {
       const { data, error } = await supabase
         .from("Notes")
@@ -30,6 +35,7 @@ export function Use_Notes() {
         .order("Updated_At", { ascending: false });
 
       if (error) throw error;
+
       Set_Notes(data || []);
     } catch (error) {
       console.error("error fetching Notes:", error);
@@ -38,27 +44,38 @@ export function Use_Notes() {
     }
   };
 
-  const Save_Note = async (Surah_ID: number, content: string, Ayah_ID?: number, Is_Private: boolean = true) => {
+  const Save_Note = async (
+    Surah_ID: number,
+    content: string,
+    Ayah_ID?: number,
+    Is_Private: boolean = true
+  ) => {
     if (!User) {
-      Toast({
+      Toast.show({
         title: "Sign in required",
         description: "Please sign in to save Notes",
         variant: "destructive",
       });
+
       return false;
     }
 
     try {
-      // Check if Note already exists
       const Existing_Note = Notes.find(
-        (n) => n.Surah_ID === Surah_ID && n.Ayah_ID === (Ayah_ID || null)
+        (n) =>
+          n.Surah_ID === Surah_ID &&
+          n.Ayah_ID === (Ayah_ID || null)
       );
 
       if (Existing_Note) {
         const { error } = await supabase
           .from("Notes")
-          .Update({ content, Is_Private: Is_Private })
-          .eq("id", Existing_Note.id);
+          .update({
+            content,
+            Is_Private,
+          })
+          .eq("id", Existing_Note.id)
+          .eq("User_ID", User.id);
 
         if (error) throw error;
       } else {
@@ -73,20 +90,23 @@ export function Use_Notes() {
         if (error) throw error;
       }
 
-      Toast({
+      Toast.show({
         title: "Note saved",
         description: "Your Note has been saved privately",
       });
-      
+
       await Fetch_Notes();
+
       return true;
     } catch (error) {
       console.error("error saving Note:", error);
-      Toast({
+
+      Toast.show({
         title: "error",
         description: "Failed to save Note",
         variant: "destructive",
       });
+
       return false;
     }
   };
@@ -102,12 +122,13 @@ export function Use_Notes() {
         .eq("User_ID", User.id);
 
       if (error) throw error;
-      
-      Toast({
+
+      Toast.show({
         title: "Note deleted",
       });
-      
+
       await Fetch_Notes();
+
       return true;
     } catch (error) {
       console.error("error deleting Note:", error);
@@ -117,7 +138,9 @@ export function Use_Notes() {
 
   const Get_Note = (Surah_ID: number, Ayah_ID?: number) => {
     return Notes.find(
-      (n) => n.Surah_ID === Surah_ID && n.Ayah_ID === (Ayah_ID || null)
+      (n) =>
+        n.Surah_ID === Surah_ID &&
+        n.Ayah_ID === (Ayah_ID || null)
     );
   };
 

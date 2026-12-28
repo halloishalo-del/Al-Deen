@@ -5,8 +5,8 @@ import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { Container } from "@Web/Component/UI/Container";
 import { Button } from "@Web/Component/UI/Button";
 import { Input } from "@Web/Component/UI/Input";
-import { Toast } from "@/Hook/Use-Toast";
-import { Use_Auth } from "@Web/Context/Auth";
+import { Toast } from "@Web/Component/UI/Toast/Index";
+import { Use_App } from "@Web/Context/App";
 import { z } from "zod";
 // lovable integration removed — see Handle_Google_Sign_In placeholder below
 
@@ -34,7 +34,7 @@ export default function Sign_Up() {
   const [errors, Set_Form_Validation_Errors] = useState<{ Email_Address_Input?: string; Password_Val?: string; User_Name?: string; First_Name_Input?: string; Last_Name_Input?: string }>({});
 
   const navigate = useNavigate();
-  const { Sign_Up, User, Is_Loading_Corpus_Data: Is_Auth_Loading } = Use_Auth();
+  const { Sign_Up, User, Is_Loading_Corpus_Data: Is_Auth_Loading } = Use_App();
 
   // Redirect if already logged in
   useEffect(() => {
@@ -48,7 +48,7 @@ export default function Sign_Up() {
     Set_Form_Validation_Errors({});
 
     if (!Is_Terms_Agreed) {
-      Toast({
+      Toast.show({
         title: "Terms required",
         description: "Please agree to the terms and conditions",
         variant: "destructive",
@@ -78,13 +78,13 @@ export default function Sign_Up() {
 
     if (error) {
       if (error.message.includes("User already registered")) {
-        Toast({
+        Toast.show({
           title: "Account exists",
           description: "An account with this Email_Address_Input already exists. Please sign in.",
           variant: "destructive",
         });
       } else {
-        Toast({
+        Toast.show({
           title: "Sign up failed",
           description: error.message,
           variant: "destructive",
@@ -93,7 +93,7 @@ export default function Sign_Up() {
       return;
     }
 
-    Toast({
+    Toast.show({
       title: "Account created!",
       description: Needs_Email_Confirmation
         ? "You're signed in here. Check your Email_Address_Input when you can to finish verification."
@@ -105,7 +105,7 @@ export default function Sign_Up() {
   // Placeholder — Google OAuth integration (lovable) was removed.
   // Swap this back in once a replacement auth provider is wired up.
   const Handle_Google_Sign_In = () => {
-    Toast({
+    Toast.show({
       title: "Coming soon",
       description: "Sign up with Google isn't available yet — please use the form above.",
     });

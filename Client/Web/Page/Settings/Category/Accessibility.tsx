@@ -6,7 +6,7 @@ import {
   Use_UI,
   UI_Text_Scale_Min,
   UI_Text_Scale_Max,
-} from "@Web/Context/UI";
+} from "@Web/Context/UI/Index";
 
 interface Row_Properties {
   icon: React.ElementType;

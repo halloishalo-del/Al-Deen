@@ -23,6 +23,28 @@ import { renderSurahRouter as Render_Surah_Router } from "./API/renderSurah.js";
 import { searchRAG as Search_RAG } from "./API/RAG.js";
 
 import {
+  SUPPORTED_LANGUAGES as ILM_SUPPORTED_LANGUAGES,
+  Get_Vocabulary as Get_Ilm_Vocabulary,
+  Get_Vocabulary_By_Slug as Get_Ilm_Vocabulary_By_Slug,
+  Search_Vocabulary as Search_Ilm_Vocabulary,
+  Get_Vocabulary_Categories as Get_Ilm_Vocabulary_Categories,
+  Get_Vocabulary_Subcategories as Get_Ilm_Vocabulary_Subcategories,
+  Get_Grammar as Get_Ilm_Grammar,
+  Get_Grammar_By_Slug as Get_Ilm_Grammar_By_Slug,
+  Search_Grammar as Search_Ilm_Grammar,
+  Get_Grammar_Categories as Get_Ilm_Grammar_Categories,
+  Get_Grammar_Subcategories as Get_Ilm_Grammar_Subcategories,
+  Get_Lessons as Get_Ilm_Lessons,
+  Get_Lesson_By_Slug as Get_Ilm_Lesson_By_Slug,
+  Get_Lesson_Levels as Get_Ilm_Lesson_Levels,
+  Get_Alphabet as Get_Ilm_Alphabet,
+  Get_Alphabet_By_Position as Get_Ilm_Alphabet_By_Position,
+  Get_Islam_Lessons as Get_Islam_Lessons,
+  Get_Islam_Lesson_By_Slug as Get_Islam_Lesson_By_Slug,
+  Get_Islam_Lesson_Levels as Get_Islam_Lesson_Levels,
+} from "./API/Ilm.js";
+
+import {
   Fetch_Quran_Suwar,
   Fetch_Surah,
   Fetch_Surah_Translation,
@@ -441,8 +463,267 @@ Express_Application.get("/API/Aid", (Request_Object: Request, Response_Object: R
   }
 });
 
+
 // ==========================================
-// 5. RAG ROUTE
+// 5. ILM ROUTE
+// ==========================================
+//
+// Examples:
+//   /API/Ilm
+//   /API/Ilm?Resource=Vocabulary&Language=Dutch
+//   /API/Ilm?Resource=Vocabulary&Language=Arabic&Category=Family
+//   /API/Ilm?Resource=Vocabulary&Language=Arabic&Search=mother
+//   /API/Ilm?Resource=Vocabulary&Language=Arabic&Slug=mother
+//   /API/Ilm?Resource=Grammar&Language=English
+//   /API/Ilm?Resource=Lessons&Language=English&Level=A1
+//   /API/Ilm?Resource=Alphabet&Language=Arabic
+//   /API/Ilm?Resource=Islam
+//
+Express_Application.get("/API/Ilm", (Request_Object: Request, Response_Object: Response) => {
+  try {
+    const Query_Resource = String(Request_Object.query["Resource"] ?? "").trim().toLowerCase();
+    const Query_Language = String(Request_Object.query["Language"] ?? "").trim();
+    const Query_Category = Request_Object.query["Category"]
+      ? String(Request_Object.query["Category"]).trim()
+      : undefined;
+    const Query_Subcategory = Request_Object.query["Subcategory"]
+      ? String(Request_Object.query["Subcategory"]).trim()
+      : undefined;
+    const Query_Slug = Request_Object.query["Slug"]
+      ? String(Request_Object.query["Slug"]).trim()
+      : undefined;
+    const Query_Search = Request_Object.query["Search"]
+      ? String(Request_Object.query["Search"]).trim()
+      : undefined;
+    const Query_Level = Request_Object.query["Level"]
+      ? String(Request_Object.query["Level"]).trim()
+      : undefined;
+    const Query_Position_Raw = Request_Object.query["Position"];
+    const Query_Available_Categories =
+      Request_Object.query["Available-Categories"] === "true";
+    const Query_Available_Subcategories =
+      Request_Object.query["Available-Subcategories"] === "true";
+    const Query_Available_Levels =
+      Request_Object.query["Available-Levels"] === "true";
+
+    const Is_Supported_Language = (
+      Value: string
+    ): Value is (typeof ILM_SUPPORTED_LANGUAGES)[number] =>
+      ILM_SUPPORTED_LANGUAGES.some((Language) => Language === Value);
+
+    const Require_Language = () => {
+      if (!Query_Language || !Is_Supported_Language(Query_Language)) {
+        Response_Object.status(400).json({
+          error: "A valid Language parameter is required.",
+          "Supported-Languages": ILM_SUPPORTED_LANGUAGES,
+        });
+        return null;
+      }
+
+      return Query_Language;
+    };
+
+    if (!Query_Resource) {
+      return Response_Object.json({
+        "Available-Resources": [
+          "Vocabulary",
+          "Grammar",
+          "Lessons",
+          "Alphabet",
+          "Islam",
+        ],
+        "Supported-Languages": ILM_SUPPORTED_LANGUAGES,
+        "Usage": {
+          Vocabulary: "/API/Ilm?Resource=Vocabulary&Language=Dutch",
+          Grammar: "/API/Ilm?Resource=Grammar&Language=English",
+          Lessons: "/API/Ilm?Resource=Lessons&Language=English",
+          Alphabet: "/API/Ilm?Resource=Alphabet&Language=Arabic",
+          Islam: "/API/Ilm?Resource=Islam",
+        },
+      });
+    }
+
+    switch (Query_Resource) {
+      case "vocabulary": {
+        const Language = Require_Language();
+        if (!Language) return;
+
+        if (Query_Available_Categories) {
+          return Response_Object.json({
+            Resource: "Vocabulary",
+            Language,
+            Categories: Get_Ilm_Vocabulary_Categories(Language),
+          });
+        }
+
+        if (Query_Available_Subcategories) {
+          if (!Query_Category) {
+            return Response_Object.status(400).json({
+              error: "Category is required when requesting subcategories.",
+            });
+          }
+
+          return Response_Object.json({
+            Resource: "Vocabulary",
+            Language,
+            Category: Query_Category,
+            Subcategories: Get_Ilm_Vocabulary_Subcategories(Language, Query_Category),
+          });
+        }
+
+        if (Query_Slug) {
+          const Vocabulary_Entry = Get_Ilm_Vocabulary_By_Slug(Language, Query_Slug);
+          if (!Vocabulary_Entry) {
+            return Response_Object.status(404).json({ error: "Vocabulary entry not found." });
+          }
+          return Response_Object.json(Vocabulary_Entry);
+        }
+
+        if (Query_Search) {
+          return Response_Object.json(
+            Search_Ilm_Vocabulary(Language, Query_Search, Query_Category, Query_Subcategory)
+          );
+        }
+
+        return Response_Object.json(
+          Get_Ilm_Vocabulary(Language, Query_Category, Query_Subcategory)
+        );
+      }
+
+      case "grammar": {
+        const Language = Require_Language();
+        if (!Language) return;
+
+        if (Query_Available_Categories) {
+          return Response_Object.json({
+            Resource: "Grammar",
+            Language,
+            Categories: Get_Ilm_Grammar_Categories(Language),
+          });
+        }
+
+        if (Query_Available_Subcategories) {
+          if (!Query_Category) {
+            return Response_Object.status(400).json({
+              error: "Category is required when requesting subcategories.",
+            });
+          }
+
+          return Response_Object.json({
+            Resource: "Grammar",
+            Language,
+            Category: Query_Category,
+            Subcategories: Get_Ilm_Grammar_Subcategories(Language, Query_Category),
+          });
+        }
+
+        if (Query_Slug) {
+          const Grammar_Entry = Get_Ilm_Grammar_By_Slug(Language, Query_Slug);
+          if (!Grammar_Entry) {
+            return Response_Object.status(404).json({ error: "Grammar entry not found." });
+          }
+          return Response_Object.json(Grammar_Entry);
+        }
+
+        if (Query_Search) {
+          return Response_Object.json(
+            Search_Ilm_Grammar(Language, Query_Search, Query_Category, Query_Subcategory)
+          );
+        }
+
+        return Response_Object.json(
+          Get_Ilm_Grammar(Language, Query_Category, Query_Subcategory)
+        );
+      }
+
+      case "lesson":
+      case "lessons": {
+        const Language = Require_Language();
+        if (!Language) return;
+
+        if (Query_Available_Levels) {
+          return Response_Object.json({
+            Resource: "Lessons",
+            Language,
+            Levels: Get_Ilm_Lesson_Levels(Language),
+          });
+        }
+
+        if (Query_Slug) {
+          const Lesson = Get_Ilm_Lesson_By_Slug(Language, Query_Slug);
+          if (!Lesson) {
+            return Response_Object.status(404).json({ error: "Lesson not found." });
+          }
+          return Response_Object.json(Lesson);
+        }
+
+        return Response_Object.json(Get_Ilm_Lessons(Language, Query_Level));
+      }
+
+      case "alphabet": {
+        const Language = Require_Language();
+        if (!Language) return;
+
+        if (Query_Position_Raw !== undefined) {
+          const Position = Number(Query_Position_Raw);
+          if (!Number.isInteger(Position) || Position < 1) {
+            return Response_Object.status(400).json({
+              error: "Position must be a positive integer.",
+            });
+          }
+
+          const Alphabet_Entry = Get_Ilm_Alphabet_By_Position(Language, Position);
+          if (!Alphabet_Entry) {
+            return Response_Object.status(404).json({ error: "Alphabet entry not found." });
+          }
+          return Response_Object.json(Alphabet_Entry);
+        }
+
+        return Response_Object.json(Get_Ilm_Alphabet(Language));
+      }
+
+      case "islam":
+      case "islam-lessons": {
+        if (Query_Available_Levels) {
+          return Response_Object.json({
+            Resource: "Islam",
+            Levels: Get_Islam_Lesson_Levels(),
+          });
+        }
+
+        if (Query_Slug) {
+          const Lesson = Get_Islam_Lesson_By_Slug(Query_Slug);
+          if (!Lesson) {
+            return Response_Object.status(404).json({ error: "Islam lesson not found." });
+          }
+          return Response_Object.json(Lesson);
+        }
+
+        return Response_Object.json(Get_Islam_Lessons(Query_Level));
+      }
+
+      default:
+        return Response_Object.status(400).json({
+          error: "Unknown Ilm resource.",
+          "Available-Resources": [
+            "Vocabulary",
+            "Grammar",
+            "Lessons",
+            "Alphabet",
+            "Islam",
+          ],
+        });
+    }
+  } catch (Error_Context) {
+    console.error("[ILM ROUTE ERROR]", Error_Context);
+    return Response_Object.status(500).json({
+      error: "Internal Ilm server error.",
+    });
+  }
+});
+
+// ==========================================
+// 6. RAG ROUTE
 // ==========================================
 Express_Application.get("/API/RAG", async (Request_Object: Request, Response_Object: Response) => {
   try {
@@ -464,7 +745,7 @@ Express_Application.get("/API/RAG", async (Request_Object: Request, Response_Obj
 Express_Application.use("/api", Render_Surah_Router);
 
 // ==========================================
-// 7. HTTP & WEBSOCKET PROXY SERVER
+// 8. HTTP & WEBSOCKET PROXY SERVER
 // ==========================================
 const HTTP_Server = createServer(Express_Application);
 

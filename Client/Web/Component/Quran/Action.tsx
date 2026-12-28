@@ -1,6 +1,7 @@
+
 import { Info, Play, Pause } from "lucide-react";
-import { Tooltip_Provider } from "@Web/Component/UI/Tooltip";
-import { Use_Audio } from "@Web/Context/Audio";
+import { Tooltip_Provider } from "@Web/Component/UI/Tooltip/Index";
+import { Use_App } from "@Web/Context/App";
 import { Use_Translation } from "@/Hook/Use-Translation";
 
 interface Actions_Properties {
@@ -22,16 +23,20 @@ export function Action({
     Current_Surah: Audio_Current_Surah,
     Play_Full_Surah,
     Toggle_Play_Pause,
-  } = Use_Audio();
+  } = Use_App();
 
-  const Is_This_Surah_Playing = Audio_Current_Surah === Surah_ID && Is_Audio_Playing;
+  const Is_This_Surah_Playing =
+    Audio_Current_Surah === Surah_ID && Is_Audio_Playing;
 
   const Handle_Audio_Click = () => {
     On_Audio_Click?.();
 
     if (Is_This_Surah_Playing) {
       Toggle_Play_Pause();
-    } else if (Audio_Current_Surah === Surah_ID && !Is_Audio_Playing) {
+    } else if (
+      Audio_Current_Surah === Surah_ID &&
+      !Is_Audio_Playing
+    ) {
       Toggle_Play_Pause();
     } else {
       Play_Full_Surah(Surah_ID);
@@ -56,9 +61,15 @@ export function Action({
             onClick={Handle_Audio_Click}
           >
             {Is_This_Surah_Playing ? (
-              <><Pause className="h-4 w-4 fill-current" />{Translation.Quran.Pause_Audio}</>
+              <>
+                <Pause className="h-4 w-4 fill-current" />
+                {Translation.Quran.Pause_Audio}
+              </>
             ) : (
-              <><Play className="h-4 w-4 fill-current" />{Translation.Quran.Play_Audio}</>
+              <>
+                <Play className="h-4 w-4 fill-current" />
+                {Translation.Quran.Play_Audio}
+              </>
             )}
           </button>
         </div>

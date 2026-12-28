@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Provider";
 import { Fluid } from "../Button/Fluid";
 
 import type { Segmented_Control_Properties } from "./Types";
@@ -48,12 +48,12 @@ export function Segmented_Control({
   Aria_Label = "Choose an option",
 }: Segmented_Control_Properties) {
   const {
-    Segmented_Control_Resolved_Theme,
-    Segmented_Control_Selection,
-    Resolved_Segmented_Control_Customization,
-    Reduce_Motion,
+  Resolved_Theme,
+  Segmented_Control_Selection,
+  Resolved_Segmented_Control_Customization,
+  Reduce_Motion,
   } = Use_UI();
-  const Theme = Segmented_Control_Resolved_Theme;
+  const Theme = Resolved_Theme;
   const Is_System_Design = Segmented_Control_Selection.Design === "System";
 
   // Uniek filter-id, zodat meerdere controls elkaar niet in de weg zitten.

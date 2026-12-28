@@ -12,4 +12,5 @@ export { Page_Transition_Type_List } from "./Types";
 export type {
   Page_Transition_Type,
   Page_Transition_Configuration_Map,
+  Page_Transition_Route_Entry,
 } from "./Types";

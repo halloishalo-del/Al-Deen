@@ -1,6 +1,6 @@
 // Client/Web/Component/Quran/Layout/Page/View.tsx
 import React, { useMemo, useState, useRef } from "react";
-import { Use_App } from "@Web/Context/App";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Page_Card } from "./Card";
 import type { Page_View_Properties, Resolved_Kalimah, Basmalah_Kalimah, Page_Ayaat } from "./Types";
 import { Get_Arabic_Field, Pick_Arabic_Text } from "../Utility";
@@ -236,7 +236,7 @@ export function Page_View({
   On_Info_Click,
   On_Surah_Render_Click,
 }: Page_View_Properties & { On_Info_Click?: () => void; On_Surah_Render_Click?: () => void }) {
-  const { Quran_Font } = Use_App();
+  const { Quran_Font } = Use_UI();
   const [Hovered_Ayah, Set_Hovered_Ayah] = useState<number | null>(null);
 
   const Fallback_Ayah_References = useRef<Map<number, HTMLDivElement>>(new Map());

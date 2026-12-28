@@ -28,6 +28,12 @@ export const Navigation_Items = [
     translationKeys: ["Hadith"],
   },
   {
+    id: "ilm",
+    path: "/Ilm",
+    fallbackLabel: "علم",
+    translationKeys: ["Ilm"],
+  },
+  {
     id: "hijri-calendar",
     path: "/Aid/Hijri-Calendar",
     fallbackLabel: "Hijri Calendar",

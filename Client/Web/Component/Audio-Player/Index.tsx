@@ -1,6 +1,6 @@
 import { memo, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { Use_Audio } from "@Web/Context/Audio";
+import { Use_App } from "@Web/Context/App";
 import { useQuery } from "@tanstack/react-query";
 import { Audio_Player_Main } from "./Main";
 import type { Audio_Player_Properties, Settings_Menu } from "./Types";
@@ -38,7 +38,7 @@ export const Audio_Player = memo(function Audio_Player({
     Playback_Mode,
     Play_Full_Surah,
     Play_Ayah_Audio,
-  } = Use_Audio();
+  } = Use_App();
 
   const [Volume, setLocalVolume] = useState(80);
   const [Is_Muted, setIsMuted] = useState(false);

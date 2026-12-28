@@ -23,10 +23,10 @@ import {
   Tooltip_Content,
   Tooltip_Provider,
   Tooltip_Trigger,
-} from "@Web/Component/UI/Tooltip";
+} from "@Web/Component/UI/Tooltip/Index";
 
-import { Use_Audio } from "@Web/Context/Audio";
 import { Use_App } from "@Web/Context/App";
+import { Use_UI } from "@Web/Context/UI/Index";
 
 import {
   Word_Tooltip,
@@ -37,8 +37,9 @@ import {
 
 import {
   useState,
-  useEffect,
   useMemo,
+  useRef,
+  useLayoutEffect,
   type ReactNode,
   type CSSProperties,
 } from "react";
@@ -78,8 +79,7 @@ const Circular_Button = [
 ].join(" ");
 
 const Footnote_Button_Size = 40;
-const Footnote_Panel_Width = 280;
-const Footnote_Close_Delay = 400;
+const Action_Gap = 4;
 
 // ============================================================
 // SURFACE COLOR HELPERS
@@ -268,14 +268,14 @@ export function Ayah_Card({
     Play_Ayah_Audio: Play_Ayah,
     Active_Ayah,
     Active_Kalimah,
-  } = Use_Audio();
+  } = Use_App();
 
   const {
     Hover_Recitation,
     fontSize,
     Quran_Font,
     Settings,
-  } = Use_App();
+  } = Use_UI();
 
   const {
     Play_Kalimah_Audio,
@@ -303,23 +303,23 @@ export function Ayah_Card({
     useState<number | null>(null);
 
   const [Footnotes_Open, Set_Footnotes_Open] = useState(false);
-  const [Footnotes_Wide, Set_Footnotes_Wide] = useState(false);
 
-  // Bij sluiten blijft de knop breed tot het paneel is ingeklapt,
-  // anders wordt de tekst tijdens de animatie afgesneden.
-  useEffect(() => {
-    if (Footnotes_Open) {
-      Set_Footnotes_Wide(true);
-      return;
-    }
+  // De footnote-container is even breed als de ayah-container.
+  const Card_Reference = useRef<HTMLDivElement>(null);
+  const [Card_Width, Set_Card_Width] = useState(0);
 
-    const Timer = window.setTimeout(
-      () => Set_Footnotes_Wide(false),
-      Footnote_Close_Delay
-    );
+  useLayoutEffect(() => {
+    const Element = Card_Reference.current;
+    if (!Element) return;
 
-    return () => window.clearTimeout(Timer);
-  }, [Footnotes_Open]);
+    const Update = () => Set_Card_Width(Element.offsetWidth);
+    Update();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const Observer = new ResizeObserver(Update);
+    Observer.observe(Element);
+    return () => Observer.disconnect();
+  }, []);
 
   // ==========================================================
   // FONT CONFIGURATION
@@ -574,6 +574,48 @@ export function Ayah_Card({
     Has_Transliteration_Block;
 
   // ==========================================================
+  // ACTIERIJ
+  // ==========================================================
+
+  const Row_Reference = useRef<HTMLDivElement>(null);
+  const Footnote_Reference = useRef<HTMLDivElement>(null);
+  const Indicator_Reference = useRef<HTMLDivElement>(null);
+  const Menu_Reference = useRef<HTMLDivElement>(null);
+
+  // De footnote-container duwt de indicator, en die duwt daarna het menu.
+  // Rechtstreeks op de DOM, zodat het gelijk loopt met de animatie.
+  useLayoutEffect(() => {
+    const Row = Row_Reference.current;
+    const Footnote_Box = Footnote_Reference.current;
+    const Indicator = Indicator_Reference.current;
+    const Menu = Menu_Reference.current;
+    if (!Row || !Footnote_Box || !Indicator || !Menu) return;
+
+    const Update = () => {
+      const Indicator_Width = Indicator.offsetWidth;
+      const Indicator_Left = Math.max(
+        (Row.offsetWidth - Indicator_Width) / 2,
+        Footnote_Box.offsetWidth + Action_Gap
+      );
+      const Menu_Left = Math.max(
+        Row.offsetWidth - Menu.offsetWidth,
+        Indicator_Left + Indicator_Width + Action_Gap
+      );
+
+      Indicator.style.left = `${Indicator_Left}px`;
+      Menu.style.left = `${Menu_Left}px`;
+    };
+
+    Update();
+    if (typeof ResizeObserver === "undefined") return;
+    const Observer = new ResizeObserver(Update);
+    [Row, Footnote_Box, Indicator].forEach((Element) =>
+      Observer.observe(Element)
+    );
+    return () => Observer.disconnect();
+  }, []);
+
+  // ==========================================================
   // SURAH HEADER
   // ==========================================================
 
@@ -586,7 +628,8 @@ export function Ayah_Card({
 
   return (
     <div
-      className="mx-auto flex w-fit max-w-full items-start gap-2 print:text-black"
+      ref={Card_Reference}
+      className="mx-auto flex w-fit min-w-[180px] max-w-full flex-col gap-2 print:text-black"
       style={{
         color: "hsl(var(--foreground))",
       }}
@@ -1044,84 +1087,21 @@ export function Ayah_Card({
       {/* AYAH ACTION MENU */}
       {/* ================================================ */}
 
-      <div className="flex shrink-0 flex-col items-start gap-1 print:hidden">
+      {/* w-0 min-w-full: deze rij volgt de kaartbreedte en bepaalt ze niet */}
+      <div
+        ref={Row_Reference}
+        className="relative min-h-[40px] w-0 min-w-full print:hidden"
+      >
 
-        <Dropdown_Menu>
-          <Dropdown_Menu_Trigger asChild>
-            <span className={Circular_Button}>
-              <Button
-                Size="icon"
-                Height={40}
-                Width={40}
-                Icon={<MoreHorizontal />}
-                aria-label="More ayah actions"
-              />
-            </span>
-          </Dropdown_Menu_Trigger>
-
-          <Dropdown_Menu_Content
-            align="end"
-            className="w-48 z-[100]"
-          >
-            <Dropdown_Menu_Item
-              className="gap-2 cursor-pointer"
-              onClick={On_Notes_Click}
-            >
-              <FileText className="h-4 w-4" />
-              {Translate?.Quran?.myNotes || "My Notes"}
-            </Dropdown_Menu_Item>
-
-            <Dropdown_Menu_Item
-              className="gap-2 cursor-pointer"
-              onClick={On_Share_Click}
-            >
-              <Share2 className="h-4 w-4" />
-              {Translate?.Quran?.share || "Share"}
-            </Dropdown_Menu_Item>
-
-            {On_Tafsir_Click && (
-              <Dropdown_Menu_Item
-                className="gap-2 cursor-pointer"
-                onClick={On_Tafsir_Click}
-              >
-                <Info className="h-4 w-4" />
-                Tafsir
-              </Dropdown_Menu_Item>
-            )}
-
-            {On_Render_Click && (
-              <Dropdown_Menu_Item
-                className="gap-2 cursor-pointer"
-                onClick={On_Render_Click}
-              >
-                <Video className="h-4 w-4" />
-                Render Ayah
-              </Dropdown_Menu_Item>
-            )}
-
-            {On_Embed_Click && (
-              <Dropdown_Menu_Item
-                className="gap-2 cursor-pointer"
-                onClick={On_Embed_Click}
-              >
-                <Code2 className="h-4 w-4" />
-                Embed Ayah
-              </Dropdown_Menu_Item>
-            )}
-          </Dropdown_Menu_Content>
-        </Dropdown_Menu>
-
+        <div ref={Footnote_Reference} className="flex w-fit">
         {Has_Footnotes && (
           <Dropdown
             Title=""
             Icon={<BookOpenText />}
             Show_Chevron={false}
-            // Knop en paneel zijn even breed
-            Width={
-              Footnotes_Open || Footnotes_Wide
-                ? Footnote_Panel_Width
-                : Footnote_Button_Size
-            }
+            Width={Footnote_Button_Size}
+            Expanded_Width={Card_Width || Footnote_Button_Size}
+            Expand_As_Container
             Height={Footnote_Button_Size}
             Max_Panel_Height={320}
             Size="icon"
@@ -1137,7 +1117,7 @@ export function Ayah_Card({
               // Vaste breedte: de tekst verspringt niet tijdens de animatie
               <div
                 className="space-y-2 text-left text-sm leading-relaxed"
-                style={{ width: Footnote_Panel_Width - 40 }}
+                style={{ width: Math.max(0, Card_Width - 40) }}
               >
                 <h3 className="font-semibold">Footnotes</h3>
 
@@ -1158,6 +1138,104 @@ export function Ayah_Card({
             }
           />
         )}
+        </div>
+
+        {/* Wat voorbij de kaartrand geduwd wordt, verdwijnt */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[40px]"
+          style={{ overflowX: "clip" }}
+        >
+
+          {/* AYAH INDICATOR */}
+          <div
+            ref={Indicator_Reference}
+            className="pointer-events-auto absolute top-0"
+          >
+            <Container Class_Name_String="flex !h-[40px] items-center justify-center whitespace-nowrap !rounded-full !px-4 !py-0">
+              <Surface_Reader>
+                {(Surface) => (
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: Get_Surface_Foreground_Color(Surface) }}
+                  >
+                    {Surah_Id}:{Ayah_ID}
+                  </span>
+                )}
+              </Surface_Reader>
+            </Container>
+          </div>
+
+          <div
+            ref={Menu_Reference}
+            className="pointer-events-auto absolute top-0"
+          >
+          <Dropdown_Menu>
+            <Dropdown_Menu_Trigger asChild>
+              <span className={Circular_Button}>
+                <Button
+                  Size="icon"
+                  Height={40}
+                  Width={40}
+                  Icon={<MoreHorizontal />}
+                  aria-label="More ayah actions"
+                />
+              </span>
+            </Dropdown_Menu_Trigger>
+
+            <Dropdown_Menu_Content
+              align="end"
+              className="w-48 z-[100]"
+            >
+              <Dropdown_Menu_Item
+                className="gap-2 cursor-pointer"
+                onClick={On_Notes_Click}
+              >
+                <FileText className="h-4 w-4" />
+                {Translate?.Quran?.myNotes || "My Notes"}
+              </Dropdown_Menu_Item>
+
+              <Dropdown_Menu_Item
+                className="gap-2 cursor-pointer"
+                onClick={On_Share_Click}
+              >
+                <Share2 className="h-4 w-4" />
+                {Translate?.Quran?.share || "Share"}
+              </Dropdown_Menu_Item>
+
+              {On_Tafsir_Click && (
+                <Dropdown_Menu_Item
+                  className="gap-2 cursor-pointer"
+                  onClick={On_Tafsir_Click}
+                >
+                  <Info className="h-4 w-4" />
+                  Tafsir
+                </Dropdown_Menu_Item>
+              )}
+
+              {On_Render_Click && (
+                <Dropdown_Menu_Item
+                  className="gap-2 cursor-pointer"
+                  onClick={On_Render_Click}
+                >
+                  <Video className="h-4 w-4" />
+                  Render Ayah
+                </Dropdown_Menu_Item>
+              )}
+
+              {On_Embed_Click && (
+                <Dropdown_Menu_Item
+                  className="gap-2 cursor-pointer"
+                  onClick={On_Embed_Click}
+                >
+                  <Code2 className="h-4 w-4" />
+                  Embed Ayah
+                </Dropdown_Menu_Item>
+              )}
+            </Dropdown_Menu_Content>
+          </Dropdown_Menu>
+          </div>
+
+        </div>
 
       </div>
 

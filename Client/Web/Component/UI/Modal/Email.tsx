@@ -1,7 +1,8 @@
+
 import { useState } from "react";
 import { Mail } from "lucide-react";
 import { supabase } from "@/Integration/supabase/client";
-import { toast as Toast } from "sonner";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { Button } from "@Web/Component/UI/Button";
 import { Input } from "@Web/Component/UI/Input";
 import {
@@ -21,22 +22,28 @@ export function Email_Step({ On_Complete }: Email_Step_Properties) {
 
   const Handle_Update = async () => {
     if (!New_Email.includes("@")) {
-      Toast.error("Please enter a valid Email_Address_Input address");
+      Toast.show({ title: "Please enter a valid email address", variant: "destructive" });
       return;
     }
+
     if (New_Email !== Confirm_Email) {
-      Toast.error("Emails do not match");
+      Toast.show({ title: "Emails do not match", variant: "destructive" });
       return;
     }
 
     Set_Is_Submitting(true);
+
     try {
-      const { error } = await supabase.auth.updateUser({ Email_Address_Input: New_Email });
+      const { error } = await supabase.auth.updateUser({ email: New_Email });
       if (error) throw error;
-      Toast.success("Confirmation Email_Address_Input sent — check your inbox");
+
+      Toast.show({ title: "Confirmation email sent — check your inbox" });
       On_Complete();
     } catch (err: any) {
-      Toast.error(err.message || "Something went wrong");
+      Toast.show({
+        title: err.message || "Something went wrong",
+        variant: "destructive",
+      });
     } finally {
       Set_Is_Submitting(false);
     }
@@ -47,28 +54,31 @@ export function Email_Step({ On_Complete }: Email_Step_Properties) {
       <Dialog_Header className="mb-4">
         <div className="flex items-center gap-2 mb-1">
           <Mail className="h-4 w-4 text-muted-foreground" />
-          <Dialog_Title className="text-base">Set new Email_Address_Input</Dialog_Title>
+          <Dialog_Title className="text-base">Set new email</Dialog_Title>
         </div>
+
         <Dialog_Description className="text-xs">
-          A confirmation link will be sent to your new Email_Address_Input.
+          A confirmation link will be sent to your new email address.
         </Dialog_Description>
       </Dialog_Header>
 
       <div className="space-y-3">
         <Input
-          type="Email_Address_Input"
-          placeholder="New Email_Address_Input address"
+          type="email"
+          placeholder="New email address"
           value={New_Email}
           On_Change={(e) => Set_New_Email(e.target.value)}
           className="bg-muted/30 border-2 border-black dark:border-white rounded-[40px]"
         />
+
         <Input
-          type="Email_Address_Input"
-          placeholder="Confirm new Email_Address_Input"
+          type="email"
+          placeholder="Confirm new email"
           value={Confirm_Email}
           On_Change={(e) => Set_Confirm_Email(e.target.value)}
           className="bg-muted/30 border-2 border-black dark:border-white rounded-[40px]"
         />
+
         <Button
           onClick={Handle_Update}
           disabled={Is_Submitting || !New_Email || !Confirm_Email}

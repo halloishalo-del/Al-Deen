@@ -3,7 +3,7 @@ import React, { useMemo, useEffect } from "react";
 import { Button } from "@Web/Component/UI/Button";
 import { Class_Names } from "@/Library/Utility";
 import { Minimize2, Maximize2, Copy } from "lucide-react";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { type Config, Build_Embed_Preview_Doc } from "./Types";
 
 interface Render_Surah_Preview_Properties {
@@ -33,26 +33,31 @@ interface Render_Surah_Preview_Properties {
 }
 
 export function Render_Surah_Preview({
-  Mode, 
-  Config_Settings, 
-  ecfg, 
-  Ayaat, 
-  Current_Verse_Idx, 
-  Preview_Wrap_Ref, 
+  Mode,
+  Config_Settings,
+  ecfg,
+  Ayaat,
+  Current_Verse_Idx,
+  Preview_Wrap_Ref,
   Preview_Aspect_Ratio,
-  fullscreen, 
-  Set_Is_Fullscreen, 
-  Embed_Snippet, 
-  Is_Intro_Visible, 
+  fullscreen,
+  Set_Is_Fullscreen,
+  Embed_Snippet,
+  Is_Intro_Visible,
   Is_Outro_Visible,
-  colors, 
-  Page_Font_Family, 
-  Font_Class, 
-  Pos_Classes, 
-  cornerCls, 
+  colors,
+  Page_Font_Family,
+  Font_Class,
+  Pos_Classes,
+  cornerCls,
   Our_Logo_Corner
 }: Render_Surah_Preview_Properties) {
-  const { Arabic_Color: Arabic_Color, Translation_Color: Translation_Color, Transliteration_Color: Transliteration_Color, Highlight_Color: Highlight_Color } = colors;
+  const {
+    Arabic_Color,
+    Translation_Color,
+    Transliteration_Color,
+    Highlight_Color
+  } = colors;
 
   useEffect(() => {
     if (fullscreen) {
@@ -79,8 +84,8 @@ export function Render_Surah_Preview({
           ref={Preview_Wrap_Ref}
           className={Class_Names(
             "relative overflow-hidden transition-all Duration-150",
-            fullscreen 
-              ? "w-screen h-screen max-w-none max-h-none m-0 p-0 rounded-none z-50" 
+            fullscreen
+              ? "w-screen h-screen max-w-none max-h-none m-0 p-0 rounded-none z-50"
               : "w-full mx-auto shadow-xl"
           )}
           style={{
@@ -96,7 +101,12 @@ export function Render_Surah_Preview({
               srcDoc={Build_Embed_Preview_Doc(
                 ecfg as unknown as Config,
                 Ayaat,
-                { Arabic_Color: Arabic_Color, Translation_Color: Translation_Color, Transliteration_Color: Transliteration_Color, Highlight_Color: Highlight_Color },
+                {
+                  Arabic_Color,
+                  Translation_Color,
+                  Transliteration_Color,
+                  Highlight_Color
+                },
                 ecfg.Extra_Translations || {},
                 ecfg.Extra_Transliterations || {}
               )}
@@ -105,7 +115,7 @@ export function Render_Surah_Preview({
           ) : (
             <>
               {Config_Settings.Bg_Kind === "video" && Config_Settings.Bg_Url ? (
-                <video src={Config_Settings.Bg_Url} autoPlay muted Loop className="absolute inset-0 w-full h-full object-cover" />
+                <video src={Config_Settings.Bg_Url} autoPlay muted loop className="absolute inset-0 w-full h-full object-cover" />
               ) : Config_Settings.Bg_Kind === "image" && Config_Settings.Bg_Url ? (
                 <img src={Config_Settings.Bg_Url} alt="" className="absolute inset-0 w-full h-full object-cover" />
               ) : (
@@ -113,8 +123,11 @@ export function Render_Surah_Preview({
               )}
 
               {Config_Settings.Logo_Url && (
-                <img src={Config_Settings.Logo_Url} alt="logo"
-                  className={Class_Names("absolute h-10 w-auto object-contain z-10", cornerCls[Config_Settings.Logo_Corner])} />
+                <img
+                  src={Config_Settings.Logo_Url}
+                  alt="logo"
+                  className={Class_Names("absolute h-10 w-auto object-contain z-10", cornerCls[Config_Settings.Logo_Corner])}
+                />
               )}
 
               {Is_Intro_Visible && Config_Settings.Intro_Url && (
@@ -127,8 +140,8 @@ export function Render_Surah_Preview({
               {!Is_Intro_Visible && !Is_Outro_Visible && (() => {
                 const Active_Ayah = Ayaat[Current_Verse_Idx];
                 if (!Active_Ayah) return null;
-                
-                const Current_Word_Idx = 0; 
+
+                const Current_Word_Idx = 0;
                 const Active_Translations = ecfg.Translations.filter((Translation_Item: string) => Translation_Item !== "None");
                 const Active_Transliterations = ecfg.Transliterations.filter((Transliteration_Item: string) => Transliteration_Item !== "None");
                 const Computed_Font_Family = Page_Font_Family(ecfg.font, Config_Settings.Surah_ID, Active_Ayah.Ayah_ID);
@@ -136,9 +149,11 @@ export function Render_Surah_Preview({
                 return (
                   <>
                     <div className={Class_Names("absolute inset-0 flex p-6 pointer-events-none", Pos_Classes(Config_Settings.Arabic_Position))}>
-                      <div dir="rtl"
+                      <div
+                        dir="rtl"
                         className={Class_Names("max-w-[90%] leading-relaxed", Font_Class(ecfg.font))}
-                        style={{ color: Arabic_Color, fontSize: ecfg.Arabic_Size, fontFamily: Computed_Font_Family }}>
+                        style={{ color: Arabic_Color, fontSize: ecfg.Arabic_Size, fontFamily: Computed_Font_Family }}
+                      >
                         {Active_Ayah.Kalimaat.map((Word_Item: string, Kalimah_Index: number) => (
                           <span key={Kalimah_Index} style={Kalimah_Index === Current_Word_Idx ? { color: Highlight_Color } : undefined}>
                             {Word_Item}{ecfg.font === "Uthmani_V1" ? "" : " "}
@@ -183,8 +198,10 @@ export function Render_Surah_Preview({
               )}
 
               {Config_Settings.Show_Watermark && Config_Settings.Watermark_Text && (
-                <div className={Class_Names("absolute text-[10px] sm:text-xs font-semibold text-white/85 pointer-events-none p-3 z-10", Watermark_Placement_Class)}
-                  style={{ textShadow: "0 1px 2px rgba(0,0,0,0.6)" }}>
+                <div
+                  className={Class_Names("absolute text-[10px] sm:text-xs font-semibold text-white/85 pointer-events-none p-3 z-10", Watermark_Placement_Class)}
+                  style={{ textShadow: "0 1px 2px rgba(0,0,0,0.6)" }}
+                >
                   {Config_Settings.Watermark_Text}
                 </div>
               )}
@@ -208,8 +225,15 @@ export function Render_Surah_Preview({
         <Box>
           <div className="flex items-center justify-between mb-2">
             <Section_Title>Embed Snippet</Section_Title>
-            <Button size="sm" variant="outline" className="gap-1"
-              onClick={() => { navigator.clipboard?.writeText(Embed_Snippet); Toast({ title: "Copied" }); }}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              onClick={() => {
+                navigator.clipboard?.writeText(Embed_Snippet);
+                Toast.show({ title: "Copied" });
+              }}
+            >
               <Copy className="h-3 w-3" /> Copy
             </Button>
           </div>

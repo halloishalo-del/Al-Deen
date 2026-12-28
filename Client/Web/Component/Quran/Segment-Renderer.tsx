@@ -5,7 +5,7 @@ import { Page_Card } from "@Web/Component/Quran/Layout/Page/Card";
 import { Surah_Info_Dialog } from "@Web/Component/Dialog/Surah-Info";
 import { Tafsir_Dialog } from "@Web/Component/Dialog/Tafsir";
 import { Audio_Player } from "@Web/Component/Audio-Player/Index";
-import { Use_Audio } from "@Web/Context/Audio";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Use_App, type Quran_Font_Family } from "@Web/Context/App";
 import type { Resolved_Kalimah, Surah_Metadata, Assembled_Ayah, Page_Ayaat } from "@Web/Component/Quran/Layout/Types";
 
@@ -185,9 +185,9 @@ export function Segment_Renderer({ Segments }: Properties) {
     Hide_Ayaat,
     Hide_Verse_Markers,
     Selected_Translator,
-  } = Use_App();
+  } = Use_UI();
 
-  const { stop: Stop_Current_Audio } = Use_Audio();
+  const { stop: Stop_Current_Audio } = Use_App();
   const Ayah_References = useRef<Map<number, HTMLDivElement>>(new Map());
 
   const [Surah_Info_Dialog_State, Set_Surah_Info_Dialog_State] = useState<{ Open: boolean; Surah_ID: number }>({

@@ -1,59 +1,72 @@
-import { useState } from "react";
-import { Container } from "@Web/Component/UI/container";
+import { useMemo, useState } from "react";
+import { Container } from "@Web/Component/UI/Container/Index";
 import { Class_Names } from "@/Library/Utility";
-import { Action_Bar, type Exercise_Properties } from "./Shared";
+import { Action_Bar, shuffle, type Exercise_Properties } from "./Shared";
 
-// Prompt in a Container; the tray + token buttons float standalone below it.
+/** Sentence/translation builder for word-order exercises. */
 export function Build_Exercise({ step, onResult }: Exercise_Properties) {
-  const tokens: string[] = step.tokens;
-  const answer: number[] = step.answer;
-  const [Picked, Set_Picked] = useState<number[]>([]);
+  const sourceWords: string[] = Array.isArray(step?.words)
+    ? step.words
+    : Array.isArray(step?.tokens)
+      ? step.tokens
+      : Array.isArray(step?.options)
+        ? step.options
+        : [];
+  const [available, setAvailable] = useState<string[]>(() => shuffle(sourceWords));
+  const [selected, setSelected] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
-  const Correct = Picked.length === answer.length && Picked.every((p, i) => p === answer[i]);
-
-  const toggle = (i: number) => {
+  const expectedValue = step?.answer ?? step?.correctOrder ?? step?.translation ?? "";
+  const expected = useMemo(() => {
+    if (Array.isArray(expectedValue)) return expectedValue.map(String);
+    if (typeof expectedValue === "string" && expectedValue.trim()) {
+      if (sourceWords.length && sourceWords.join(" ") === expectedValue.trim()) return sourceWords;
+      return expectedValue.trim().split(/\s+/);
+    }
+    return [];
+  }, [expectedValue, sourceWords]);
+  const normalize = (items: string[]) => items.join(" ").replace(/\s+([,.!?؛،])/g, "$1").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+  const Correct = expected.length > 0 && normalize(selected) === normalize(expected);
+  const removeAvailable = (index: number) => {
     if (checked) return;
-    Set_Picked(p => p.includes(i) ? p.filter(x => x !== i) : [...p, i]);
+    const word = available[index];
+    setAvailable(current => current.filter((_, i) => i !== index));
+    setSelected(current => [...current, word]);
   };
+  const removeSelected = (index: number) => {
+    if (checked) return;
+    const word = selected[index];
+    setSelected(current => current.filter((_, i) => i !== index));
+    setAvailable(current => [...current, word]);
+  };
+  const reset = () => { setAvailable(shuffle([...sourceWords])); setSelected([]); setChecked(false); };
 
   return (
     <div className="space-y-4 pb-24">
-      <Container className="p-6 text-center">
-        <h2 className="text-xl sm:text-2xl font-bold">{step.prompt}</h2>
+      <Container Class_Name_String="p-6 text-center">
+        <h2 className="text-xl sm:text-2xl font-bold">{step?.prompt ?? step?.question ?? "Build the correct answer"}</h2>
+        {step?.hint && <p className="mt-2 text-sm text-muted-foreground">{step.hint}</p>}
       </Container>
-      <div className="min-h-[60px] p-3 rounded-[12px] border-2 border-dashed border-border flex flex-wrap gap-2">
-        {Picked.map((i, pos) => (
-          <button key={pos} onClick={() => toggle(i)} disabled={checked}
-            className="px-3 py-2 rounded-[10px] border-2 border-foreground bg-muted font-semibold text-sm">
-            {tokens[i]}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2 justify-center">
-        {tokens.map((t, i) => (
-          <button key={i} onClick={() => toggle(i)} disabled={checked || Picked.includes(i)}
-            className={Class_Names(
-              "px-3 py-2 rounded-[10px] border-2 font-semibold text-sm transition-colors",
-              Picked.includes(i) ? "opacity-30 border-border" : "border-border hover:bg-muted",
-            )}>
-            {t}
-          </button>
-        ))}
-      </div>
-      {checked && (
-        <p className={Class_Names("text-center font-semibold", Correct ? "text-emerald-500" : "text-rose-500")}>
-          {Correct ? "Correct!" : "Not quite."}
-        </p>
-      )}
-      {checked && !Correct && (
-        <p className="text-sm text-center opacity-70">Answer: {answer.map(i => tokens[i]).join(" ")}</p>
-      )}
+      <section className="space-y-2">
+        <p className="text-sm font-semibold">Your answer</p>
+        <div className="flex min-h-16 flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 p-3">
+          {selected.length === 0 && <span className="text-sm text-muted-foreground">Tap the words below in the correct order.</span>}
+          {selected.map((word, index) => <button key={`${word}-${index}`} type="button" disabled={checked} onClick={() => removeSelected(index)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold">{word}</button>)}
+        </div>
+      </section>
+      <section className="space-y-2">
+        <p className="text-sm font-semibold">Available words</p>
+        <div className="flex flex-wrap gap-2">
+          {available.map((word, index) => <button key={`${word}-${index}`} type="button" disabled={checked} onClick={() => removeAvailable(index)} className="rounded-lg border-2 border-border bg-background px-3 py-2 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-50">{word}</button>)}
+          {available.length === 0 && <span className="text-sm text-muted-foreground">All words selected.</span>}
+        </div>
+      </section>
+      {checked && <div className={Class_Names("rounded-xl p-4 text-center font-semibold", Correct ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600")}>
+        {Correct ? "Correct!" : `Correct answer: ${expected.join(" ")}`}
+        {step?.explanation && <p className="mt-2 text-sm font-normal text-foreground">{step.explanation}</p>}
+      </div>}
       <Action_Bar
-        primary={
-          !checked
-            ? { label: "Check", disabled: Picked.length === 0, onClick: () => setChecked(true) }
-            : { label: "Continue", onClick: () => onResult(Correct) }
-        }
+        secondary={!checked ? { label: "Reset", onClick: reset, disabled: selected.length === 0 } : undefined}
+        primary={!checked ? { label: "Check", disabled: selected.length === 0, onClick: () => setChecked(true) } : { label: "Continue", onClick: () => onResult(Correct) }}
       />
     </div>
   );

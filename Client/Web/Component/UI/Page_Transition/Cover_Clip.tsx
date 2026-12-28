@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "react";
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Use_Page_Transition_Optional } from "@Web/Component/UI/Page_Transition/Provider";
 import { Page_Transition_Types } from "@Web/Component/UI/Page_Transition/Type/Index";
 import {
@@ -29,6 +29,8 @@ import {
 // dan Target_Position mee (het vlak naast de sidebar). Er komen dan twee maskers:
 //   - buiten de main cover: de paginakleur
 //   - tussen de main cover en het inhoudsvlak: de kleur van de main cover
+// De geometrie en kleur van dit masker volgen Main_Cover_Theme, niet de
+// eventueel andere Active_Cover_Theme van een nested overlay.
 // Z_Index is de onderste laag. Zet een sidebar op Z_Index + 1: die ligt boven het
 // binnenmasker (en blijft zichtbaar) maar onder het buitenmasker (Z_Index + 2),
 // zodat hij op de rand van de main cover wordt afgeknipt.
@@ -120,8 +122,11 @@ export const Cover_Clip = ({
 
   if (!Active) return null;
 
+  // Dit masker volgt de geometrie van de eerste/main cover. Gebruik daarom
+  // Main_Cover_Theme; Cover_Theme kan na het settelen van een nested cover
+  // terecht Dark worden en mag het hoofdmasker niet laten verspringen.
   const Configuration = Page_Transition_Customization[
-    Transition?.Cover_Theme ?? Resolved_Theme
+    Transition?.Main_Cover_Theme ?? Resolved_Theme
   ][Page_Transition_Type] as Expand_From_Element_Configuration;
 
   // Zelfde rechthoek en afronding als Expand_Cover_Layer (Get_End_Style zonder

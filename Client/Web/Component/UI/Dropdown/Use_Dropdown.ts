@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { animate, useReducedMotion } from "framer-motion";
+import { animate, cubicBezier, useReducedMotion } from "framer-motion";
 import type { Dropdown_Spring } from "./Types";
 
 interface Dropdown_State_Options {
@@ -116,4 +116,61 @@ export function Use_Animated_Height(Target: number, Spring?: Dropdown_Spring) {
   }, [Target, Stiffness, Damping, Mass, Reduced_Motion]);
 
   return Value;
+}
+
+/** Zet een CSS easing-string om naar een functie, zoals WAAPI die gebruikt. */
+function To_Easing_Function(Easing: string): (Time: number) => number {
+  const Keywords: Record<string, [number, number, number, number]> = {
+    linear: [0, 0, 1, 1],
+    ease: [0.25, 0.1, 0.25, 1],
+    "ease-in": [0.42, 0, 1, 1],
+    "ease-out": [0, 0, 0.58, 1],
+    "ease-in-out": [0.42, 0, 0.58, 1],
+  };
+  const Numbers = Easing.match(/cubic-bezier\(([^)]+)\)/)?.[1]
+    .split(",")
+    .map(Number);
+  const [X1, Y1, X2, Y2] =
+    Numbers?.length === 4 && Numbers.every(Number.isFinite)
+      ? Numbers
+      : Keywords[Easing.trim()] ?? Keywords.ease;
+
+  return cubicBezier(X1, Y1, X2, Y2);
+}
+
+/**
+ * Voortgang van 0 (dicht) tot 1 (open) met een vaste duur en easing.
+ * Sluiten speelt dezelfde animatie omgekeerd af, net als de page transition.
+ */
+export function Use_Timed_Progress(
+  Open: boolean,
+  Duration: number,
+  Easing: string
+) {
+  const [Time, Set_Time] = useState(0);
+  const Time_Reference = useRef(0);
+
+  useEffect(() => {
+    const Target = Open ? 1 : 0;
+    let Frame = 0;
+    let Previous: number | null = null;
+
+    const Step = (Now: number) => {
+      const Delta = Previous === null ? 0 : (Now - Previous) / Duration;
+      Previous = Now;
+
+      const Next = Open
+        ? Math.min(1, Time_Reference.current + Delta)
+        : Math.max(0, Time_Reference.current - Delta);
+      Time_Reference.current = Next;
+      Set_Time(Next);
+
+      if (Next !== Target) Frame = requestAnimationFrame(Step);
+    };
+
+    if (Time_Reference.current !== Target) Frame = requestAnimationFrame(Step);
+    return () => cancelAnimationFrame(Frame);
+  }, [Open, Duration]);
+
+  return Time === 0 || Time === 1 ? Time : To_Easing_Function(Easing)(Time);
 }

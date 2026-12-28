@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Container } from "@Web/Component/UI/container";
+import { Container } from "@Web/Component/UI/Container/Index";
 import { Action_Bar, type Exercise_Properties } from "./Shared";
 
 export function Vocabulaire_Exercise({ step, onResult }: Exercise_Properties) {
@@ -17,7 +17,7 @@ export function Vocabulaire_Exercise({ step, onResult }: Exercise_Properties) {
   const main = step.letter ?? step.word ?? step.title;
   return (
     <div className="space-y-4 pb-24">
-      <Container className="p-6 text-center space-y-3">
+      <Container Class_Name_String="p-6 text-center space-y-3">
         <button onClick={speak} className="text-7xl font-bold py-4 w-full rounded-[16px] hover:bg-muted transition-colors">
           {main}
         </button>

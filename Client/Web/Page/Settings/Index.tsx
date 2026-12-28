@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import {
   Navigate,
@@ -6,11 +7,10 @@ import {
   useParams,
 } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { toast as Toast } from "sonner";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { User as User_Icon } from "lucide-react";
-import { UI } from "@Web/Context/UI";
+import { UI } from "@Web/Context/UI/Index";
 import { Use_App } from "@Web/Context/App";
-import { Use_Auth } from "@Web/Context/Auth";
 import { Use_Translation } from "@/Hook/Use-Translation";
 import { Use_Is_Mobile } from "@/Hook/Use-Mobile";
 import { Use_Bookmarks } from "@/Hook/Use-Bookmarks";
@@ -21,42 +21,47 @@ import { Container } from "@Web/Component/UI/Container";
 import { Button } from "@Web/Component/UI/Button/Index";
 import { Desktop } from "./Layout/Desktop";
 import { Mobile, Settings_Origin } from "./Layout/Mobile";
+
 import { Language_Section } from "./Category/Language";
 import { Accessibility_Section } from "./Category/Accessibility";
+
 import { Profile_Tab } from "./Category/Account/Profile";
 import { Bookmarks_Tab } from "./Category/Account/Bookmark";
 import { Notes_Tab } from "./Category/Account/Note";
 import { History_Tab } from "./Category/Account/History";
+
 import { Dua_Tab } from "./Category/Aid/Dua";
 import { Prayer_Times_Tab } from "./Category/Aid/PrayerTimes";
-import { Button_Appearance } from "./Category/Appearance/Element/Button";
-import { Container_Appearance } from "./Category/Appearance/Element/Container";
-import { Accordion_Appearance } from "./Category/Appearance/Element/Accordion";
-import { Segmented_Control_Appearance } from "./Category/Appearance/Element/Segmented_Control";
-import { Theme_Section } from "./Category/Appearance/General";
-import { Page_Transition_Section } from "./Category/Appearance/Page_Transition";
+
+import { Button_Appearance } from "./Category/UI/Element/Button";
+import { Container_Appearance } from "./Category/UI/Element/Container";
+import { Accordion_Appearance } from "./Category/UI/Element/Accordion";
+import { Segmented_Control_Appearance } from "./Category/UI/Element/Segmented_Control";
+import { Dropdown_Appearance } from "./Category/UI/Element/Dropdown";
+import { Toggle_Switch_Appearance_Settings } from "./Category/UI/Element/Toggle_Switch";
+import { Slider_Appearance_Settings } from "./Category/UI/Element/Slider";
+import { Tooltip_Appearance } from "./Category/UI/Element/Tooltip";
+import { Toast_Appearance } from "./Category/UI/Element/Toast";
+
+import { Theme_Section } from "./Category/UI/General";
+
+import { Page_Transition_Section } from "./Category/UI/Page_Transition";
 import { Use_Transition_Close_Section } from "@Web/Component/UI/Page_Transition/Provider";
-import { Navigation_Section } from "./Category/Appearance/Page/Root";
-import { Arabic } from "./Category/Quran/Arabic";
-import { Audio } from "./Category/Quran/Audio";
-import { Hifz } from "./Category/Quran/Hifz";
-import { Layout } from "./Category/Quran/Layout";
-import { Surah_Info } from "./Category/Quran/Surah-Info";
-import { Tafsir } from "./Category/Quran/Tafsir";
-import { Translation } from "./Category/Quran/Translation";
-import { Transliteration } from "./Category/Quran/Transliteration";
-import { WBW } from "./Category/Quran/WBW";
+
+import { Navigation_Section } from "./Category/UI/Page/Root";
+import { Quran as Quran_Page } from "./Category/UI/Page/Quran";
+
 import { Arabic_Section } from "./Category/Hadith/Arabic";
 import { Translation_Section } from "./Category/Hadith/Translation";
 import { Transliteration_Section } from "./Category/Hadith/Transliteration";
 import { WBW_Section } from "./Category/Hadith/WBW";
+
 import type {
   Account_Subcategory,
   Aid_Subcategory,
-  Appearance_Element,
-  Appearance_Subcategory,
+  UI_Element,
+  UI_Subcategory,
   Hadith_Subcategory,
-  Quran_Subcategory,
   Settings_Category,
 } from "./Types";
 
@@ -65,9 +70,11 @@ const Backend_Base_URL =
 
 async function Fetch_Quran_Corpus_From_Backend() {
   const response = await fetch(`${Backend_Base_URL}/api/Quran-Corpus`);
+
   if (!response.ok) {
     throw new Error("Failed to load unified Quran Corpus data map");
   }
+
   return response.json();
 }
 
@@ -76,8 +83,7 @@ const VALID_CATEGORIES: Settings_Category[] = [
   "Accessibility",
   "Account",
   "Aid",
-  "Appearance",
-  "Quran",
+  "UI",
   "Hadith",
 ];
 
@@ -88,34 +94,34 @@ const VALID_ACCOUNT_SUBCATEGORIES: Account_Subcategory[] = [
   "History",
 ];
 
-const VALID_AID_SUBCATEGORIES: Aid_Subcategory[] = ["Dua", "PrayerTimes"];
+const VALID_AID_SUBCATEGORIES: Aid_Subcategory[] = [
+  "Dua",
+  "PrayerTimes",
+];
 
-const VALID_APPEARANCE_SUBCATEGORIES: Appearance_Subcategory[] = [
+const VALID_UI_SUBCATEGORIES: UI_Subcategory[] = [
   "Element",
   "General",
   "Page",
 ];
 
-const VALID_APPEARANCE_ELEMENTS: Appearance_Element[] = [
+const VALID_UI_ELEMENTS: UI_Element[] = [
   "Button",
   "Segmented_Control",
   "Container",
   "Accordion",
+  "Dropdown",
+  "Toggle_Switch",
+  "Slider",
+  "Tooltip",
+  "Toast",
 ];
 
-const VALID_APPEARANCE_PAGES = ["Navigation", "Page_Transition"] as const;
-
-const VALID_QURAN_SUBCATEGORIES: Quran_Subcategory[] = [
-  "Arabic",
-  "Audio",
-  "Hifz",
-  "Layout",
-  "Surah-Info",
-  "Tafsir",
-  "Translation",
-  "Transliteration",
-  "WBW",
-];
+const VALID_UI_PAGES = [
+  "Navigation",
+  "Quran",
+  "Page_Transition",
+] as const;
 
 const VALID_HADITH_SUBCATEGORIES: Hadith_Subcategory[] = [
   "Arabic",
@@ -130,28 +136,34 @@ export function Settings_Page() {
   const { category, subcategory, element } = useParams();
   const { pathname, search } = useLocation();
 
-  // Alleen voor compatibiliteit met oude links zoals:
-  // /Settings/Appearance/Element?element=Button
+  // Alleen voor compatibiliteit met oude query-links:
+  // /Settings/UI/Element?element=Button
   // Nieuwe navigatie gebruikt uitsluitend route-segmenten.
   const Legacy_Element = new URLSearchParams(search).get("element");
   const Requested_Element = element ?? Legacy_Element;
+
   const navigate = useNavigate();
   const Close_Transition_Section = Use_Transition_Close_Section();
   const Is_Mobile = Use_Is_Mobile();
   const { Is_RTL } = Use_Translation();
-  const { User, Sign_Out } = Use_Auth();
+
   const {
     Bookmarks,
     Is_Loading_Corpus_Data: Is_Bookmarks_Loading,
     Remove_Bookmark,
   } = Use_Bookmarks();
+
   const { Render_Progress } = Use_Reading_Progress();
+
   const {
     Notes,
     Is_Loading_Corpus_Data: Is_Notes_Loading,
     Delete_Note,
   } = Use_Notes();
+
   const {
+    User,
+    Sign_Out,
     Set_Theme,
     Set_Quran_Font,
     Set_Font_Size,
@@ -175,56 +187,51 @@ export function Settings_Page() {
 
   const Active_Subcategory: string | null =
     Active_Category === "Account"
-      ? VALID_ACCOUNT_SUBCATEGORIES.includes(subcategory as Account_Subcategory)
+      ? VALID_ACCOUNT_SUBCATEGORIES.includes(
+          subcategory as Account_Subcategory
+        )
         ? (subcategory as Account_Subcategory)
         : null
       : Active_Category === "Aid"
-        ? VALID_AID_SUBCATEGORIES.includes(subcategory as Aid_Subcategory)
+        ? VALID_AID_SUBCATEGORIES.includes(
+            subcategory as Aid_Subcategory
+          )
           ? (subcategory as Aid_Subcategory)
           : null
-        : Active_Category === "Appearance"
-          ? VALID_APPEARANCE_SUBCATEGORIES.includes(
-              subcategory as Appearance_Subcategory
+        : Active_Category === "UI"
+          ? VALID_UI_SUBCATEGORIES.includes(
+              subcategory as UI_Subcategory
             )
-            ? (subcategory as Appearance_Subcategory)
+            ? (subcategory as UI_Subcategory)
             : null
-          : Active_Category === "Quran"
-            ? VALID_QURAN_SUBCATEGORIES.includes(
-                subcategory as Quran_Subcategory
+          : Active_Category === "Hadith"
+            ? VALID_HADITH_SUBCATEGORIES.includes(
+                subcategory as Hadith_Subcategory
               )
-              ? (subcategory as Quran_Subcategory)
+              ? (subcategory as Hadith_Subcategory)
               : null
-            : Active_Category === "Hadith"
-              ? VALID_HADITH_SUBCATEGORIES.includes(
-                  subcategory as Hadith_Subcategory
-                )
-                ? (subcategory as Hadith_Subcategory)
-                : null
-              : null;
+            : null;
 
-  const Active_Element: Appearance_Element | null =
-    Active_Category === "Appearance" && Active_Subcategory === "Element"
-      ? VALID_APPEARANCE_ELEMENTS.includes(
-          Requested_Element as Appearance_Element
+  const Active_Element: UI_Element | null =
+    Active_Category === "UI" && Active_Subcategory === "Element"
+      ? VALID_UI_ELEMENTS.includes(
+          Requested_Element as UI_Element
         )
-        ? (Requested_Element as Appearance_Element)
+        ? (Requested_Element as UI_Element)
         : null
       : null;
 
   useEffect(() => {
     const Redirect = () => {
-      if (category && !VALID_CATEGORIES.includes(category as Settings_Category)) {
+      if (
+        category &&
+        !VALID_CATEGORIES.includes(category as Settings_Category)
+      ) {
         navigate("/Settings", { replace: true });
         return;
       }
 
-      // De basisroute toont de categorieën. Groepen met kinderen krijgen geen
-      // zelfstandige URL omdat ze zelf geen instellingenpagina bevatten.
       if (!category) return;
-
-      // Category and group navigation is allowed to preserve the current route.
-      // Automatically redirecting here would discard the route history needed
-      // for the two-stage Expand From Element close sequence.
 
       if (Active_Category === "Account") {
         if (
@@ -238,31 +245,41 @@ export function Settings_Page() {
       } else if (Active_Category === "Aid") {
         if (
           subcategory &&
-          !VALID_AID_SUBCATEGORIES.includes(subcategory as Aid_Subcategory)
+          !VALID_AID_SUBCATEGORIES.includes(
+            subcategory as Aid_Subcategory
+          )
         ) {
           navigate("/Settings", { replace: true });
         }
-      } else if (Active_Category === "Appearance") {
+      } else if (Active_Category === "UI") {
         if (subcategory === "Page") {
-          if (!element || !VALID_APPEARANCE_PAGES.includes(element as typeof VALID_APPEARANCE_PAGES[number])) {
+          if (
+            !element ||
+            !VALID_UI_PAGES.includes(
+              element as (typeof VALID_UI_PAGES)[number]
+            )
+          ) {
             navigate("/Settings", { replace: true });
             return;
           }
         } else if (element && subcategory !== "Element") {
-          navigate(subcategory ? `/Settings/Appearance/${subcategory}` : "/Settings/Appearance", { replace: true });
+          navigate(
+            subcategory
+              ? `/Settings/UI/${subcategory}`
+              : "/Settings/UI",
+            { replace: true }
+          );
           return;
         }
 
         // Oude korte route:
-        // /Settings/Appearance/Button
-        // wordt /Settings/Appearance/Element/Button.
+        // /Settings/UI/Button
+        // wordt /Settings/UI/Element/Button.
         if (
-          VALID_APPEARANCE_ELEMENTS.includes(
-            subcategory as Appearance_Element
-          )
+          VALID_UI_ELEMENTS.includes(subcategory as UI_Element)
         ) {
           navigate(
-            `/Settings/Appearance/Element/${encodeURIComponent(subcategory!)}`,
+            `/Settings/UI/Element/${encodeURIComponent(subcategory!)}`,
             { replace: true }
           );
           return;
@@ -270,8 +287,8 @@ export function Settings_Page() {
 
         if (
           subcategory &&
-          !VALID_APPEARANCE_SUBCATEGORIES.includes(
-            subcategory as Appearance_Subcategory
+          !VALID_UI_SUBCATEGORIES.includes(
+            subcategory as UI_Subcategory
           )
         ) {
           navigate("/Settings", { replace: true });
@@ -283,51 +300,45 @@ export function Settings_Page() {
           subcategory === "Element" &&
           !element &&
           Legacy_Element &&
-          VALID_APPEARANCE_ELEMENTS.includes(
-            Legacy_Element as Appearance_Element
+          VALID_UI_ELEMENTS.includes(
+            Legacy_Element as UI_Element
           )
         ) {
           navigate(
-            `/Settings/Appearance/Element/${encodeURIComponent(Legacy_Element)}`,
+            `/Settings/UI/Element/${encodeURIComponent(Legacy_Element)}`,
             { replace: true }
           );
           return;
         }
 
         if (subcategory === "Page") {
-          // Page child is a real settings page: /Settings/Appearance/Page/Navigation.
+          // Page child is a real settings page.
         } else if (subcategory === "Element") {
           if (
             !element ||
-            !VALID_APPEARANCE_ELEMENTS.includes(
-              element as Appearance_Element
-            )
+            !VALID_UI_ELEMENTS.includes(element as UI_Element)
           ) {
-            // Element is een uitklapgroep, geen zelfstandige instellingenpagina.
             navigate("/Settings", { replace: true });
             return;
           }
 
-          // Verwijder een eventuele oude ?element= query van een canonieke URL.
           if (Legacy_Element) {
             navigate(
-              `/Settings/Appearance/Element/${encodeURIComponent(element)}`,
+              `/Settings/UI/Element/${encodeURIComponent(element)}`,
               { replace: true }
             );
             return;
           }
         } else if (element || Legacy_Element) {
-          // Een element-segment hoort alleen onder Appearance/Element.
           navigate(
             subcategory
-              ? `/Settings/Appearance/${subcategory}`
-              : "/Settings/Appearance",
+              ? `/Settings/UI/${subcategory}`
+              : "/Settings/UI",
             { replace: true }
           );
           return;
         }
       } else if (element) {
-        // Het vierde segment is uitsluitend geldig voor Appearance/Element.
         navigate(
           subcategory
             ? `/Settings/${Active_Category}/${subcategory}`
@@ -335,13 +346,6 @@ export function Settings_Page() {
           { replace: true }
         );
         return;
-      } else if (Active_Category === "Quran") {
-        if (
-          subcategory &&
-          !VALID_QURAN_SUBCATEGORIES.includes(subcategory as Quran_Subcategory)
-        ) {
-          navigate("/Settings", { replace: true });
-        }
       } else if (Active_Category === "Hadith") {
         if (
           subcategory &&
@@ -352,11 +356,14 @@ export function Settings_Page() {
           navigate("/Settings", { replace: true });
         }
       } else if (subcategory) {
-        navigate(`/Settings/${Active_Category}`, { replace: true });
+        navigate(`/Settings/${Active_Category}`, {
+          replace: true,
+        });
       }
     };
 
     const Timer = window.setTimeout(Redirect, 0);
+
     return () => window.clearTimeout(Timer);
   }, [
     category,
@@ -376,24 +383,40 @@ export function Settings_Page() {
       !!User &&
       (Active_Subcategory === "Bookmarks" ||
         Active_Subcategory === "Notes" ||
-        (Active_Subcategory === "History" && !!Render_Progress?.Last_Surah_ID)),
+        (Active_Subcategory === "History" &&
+          !!Render_Progress?.Last_Surah_ID)),
   });
 
-  const Surah_List = useMemo(() => Corpus?.Suwar || [], [Corpus]);
+  const Surah_List = useMemo(
+    () => Corpus?.Suwar || [],
+    [Corpus]
+  );
 
   const Continue_Reading_Surah = useMemo(() => {
-    if (!Render_Progress?.Last_Surah_ID || Surah_List.length === 0) return null;
+    if (
+      !Render_Progress?.Last_Surah_ID ||
+      Surah_List.length === 0
+    ) {
+      return null;
+    }
+
     return (
-      Surah_List.find((s: any) => s.id === Render_Progress.Last_Surah_ID) ||
-      null
+      Surah_List.find(
+        (s: any) => s.id === Render_Progress.Last_Surah_ID
+      ) || null
     );
   }, [Render_Progress?.Last_Surah_ID, Surah_List]);
 
-  if (category && !VALID_CATEGORIES.includes(category as Settings_Category)) {
+  if (
+    category &&
+    !VALID_CATEGORIES.includes(category as Settings_Category)
+  ) {
     return <Navigate to="/Settings" replace />;
   }
 
-  const Handle_Category_Change = (next_category: Settings_Category) => {
+  const Handle_Category_Change = (
+    next_category: Settings_Category
+  ) => {
     navigate(`/Settings/${next_category}`);
   };
 
@@ -403,45 +426,51 @@ export function Settings_Page() {
   ) => {
     const Is_Valid_Subcategory =
       (next_category === "Account" &&
-        VALID_ACCOUNT_SUBCATEGORIES.includes(next_sub as Account_Subcategory)) ||
+        VALID_ACCOUNT_SUBCATEGORIES.includes(
+          next_sub as Account_Subcategory
+        )) ||
       (next_category === "Aid" &&
-        VALID_AID_SUBCATEGORIES.includes(next_sub as Aid_Subcategory)) ||
-      (next_category === "Appearance" &&
-        VALID_APPEARANCE_SUBCATEGORIES.includes(next_sub as Appearance_Subcategory)) ||
-      (next_category === "Quran" &&
-        VALID_QURAN_SUBCATEGORIES.includes(next_sub as Quran_Subcategory)) ||
+        VALID_AID_SUBCATEGORIES.includes(
+          next_sub as Aid_Subcategory
+        )) ||
+      (next_category === "UI" &&
+        VALID_UI_SUBCATEGORIES.includes(
+          next_sub as UI_Subcategory
+        )) ||
       (next_category === "Hadith" &&
-        VALID_HADITH_SUBCATEGORIES.includes(next_sub as Hadith_Subcategory));
+        VALID_HADITH_SUBCATEGORIES.includes(
+          next_sub as Hadith_Subcategory
+        ));
 
     if (Is_Valid_Subcategory) {
       navigate(`/Settings/${next_category}/${next_sub}`);
     }
   };
 
-  // De bovenliggende groep komt uit de aangeklikte rij, niet uit de pagina waar
-  // je nu op zit. Zo geeft elke kind-rij altijd het juiste volledige pad.
   const Handle_Child_Change = (
     next_category: Settings_Category,
     next_sub: string,
     next_child: string
   ) => {
-    if (next_category === "Appearance") {
+    if (next_category === "UI") {
       if (
         next_sub === "Page" &&
-        VALID_APPEARANCE_PAGES.includes(
-          next_child as typeof VALID_APPEARANCE_PAGES[number]
+        VALID_UI_PAGES.includes(
+          next_child as (typeof VALID_UI_PAGES)[number]
         )
       ) {
-        navigate(`/Settings/Appearance/Page/${encodeURIComponent(next_child)}`);
+        navigate(
+          `/Settings/UI/Page/${encodeURIComponent(next_child)}`
+        );
         return;
       }
 
       if (
         next_sub === "Element" &&
-        VALID_APPEARANCE_ELEMENTS.includes(next_child as Appearance_Element)
+        VALID_UI_ELEMENTS.includes(next_child as UI_Element)
       ) {
         navigate(
-          `/Settings/Appearance/Element/${encodeURIComponent(next_child)}`
+          `/Settings/UI/Element/${encodeURIComponent(next_child)}`
         );
         return;
       }
@@ -451,17 +480,13 @@ export function Settings_Page() {
   };
 
   const Handle_Close = () => {
-    // Expand From Element closes the active Settings detail before leaving the
-    // section. A direct category route (e.g. /Settings/Language) stays on that
-    // exact route during phase 1. A nested page (e.g. /Settings/Account/Profile)
-    // returns to the Settings root behind the cover, then phase 2 leaves Settings.
-    // Move and other transition types keep their existing direct navigation.
     const Has_Nested_Settings_Page = Boolean(category && subcategory);
-    const Intermediate_Path = Has_Nested_Settings_Page
-      ? "/Settings/"
-      : category
-        ? pathname
-        : undefined;
+
+    // Bij een diepere Settings-route eerst terug naar de sectieroot terwijl de
+    // actieve child-cover sluit. Op een category-root (bijv. /Settings/Language)
+    // blijft de huidige route de tussenfase; de Provider voert daarna de
+    // afzonderlijke Main-Cover-sluiting naar de oorspronkelijke route uit.
+    const Intermediate_Path = Has_Nested_Settings_Page ? "/Settings" : undefined;
 
     Close_Transition_Section(
       () => navigate(Settings_Origin.Get() ?? "/"),
@@ -481,7 +506,11 @@ export function Settings_Page() {
     Set_Selected_Translations(["Translation"]);
     Set_Current_Language("en");
     Set_Show_Arabic_Text(true);
-    Toast.success("Settings reset to defaults");
+
+    Toast({
+      title: "Settings reset",
+      description: "Settings reset to defaults",
+    });
   };
 
   const Handle_Sign_Out = async () => {
@@ -491,21 +520,41 @@ export function Settings_Page() {
 
   const Handle_Delete_Account = async () => {
     if (!User?.id) return;
+
     Set_Is_Deleting_Account(true);
+
     try {
       await Promise.all([
         supabase.from("Bookmarks").delete().eq("User_ID", User.id),
         supabase.from("Notes").delete().eq("User_ID", User.id),
-        supabase.from("reading_progress").delete().eq("User_ID", User.id),
-        supabase.from("goal_progress").delete().eq("User_ID", User.id),
-        supabase.from("quran_goals").delete().eq("User_ID", User.id),
+        supabase
+          .from("reading_progress")
+          .delete()
+          .eq("User_ID", User.id),
+        supabase
+          .from("goal_progress")
+          .delete()
+          .eq("User_ID", User.id),
+        supabase
+          .from("quran_goals")
+          .delete()
+          .eq("User_ID", User.id),
         supabase.from("profiles").delete().eq("User_ID", User.id),
       ]);
+
       await Sign_Out?.();
-      Toast.success("Account deleted successfully");
+
+      Toast({
+        title: "Account deleted",
+        description: "Account deleted successfully",
+      });
       navigate("/");
     } catch {
-      Toast.error("Failed to delete account");
+      Toast({
+        title: "Account deletion failed",
+        description: "Failed to delete account",
+        variant: "destructive",
+      });
     } finally {
       Set_Is_Deleting_Account(false);
     }
@@ -518,10 +567,15 @@ export function Settings_Page() {
           <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto">
             <User_Icon className="h-8 w-8 text-muted-foreground" />
           </div>
+
           <p className="text-muted-foreground text-sm">
             Sign in to access your account.
           </p>
-          <Button Label="Sign In" On_Click={() => navigate("/Sign-In")} />
+
+          <Button
+            Label="Sign In"
+            On_Click={() => navigate("/Sign-In")}
+          />
         </Container>
       );
     }
@@ -531,7 +585,10 @@ export function Settings_Page() {
       User.user_metadata?.name ||
       User.email?.split("@")[0] ||
       "User";
-    const Email = User.email || User.Email_Address_Input || "";
+
+    const Email =
+      User.email || User.Email_Address_Input || "";
+
     const Initials = Display_Name.split(" ")
       .map((Part: string) => Part.charAt(0))
       .join("")
@@ -544,11 +601,15 @@ export function Settings_Page() {
           <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-semibold text-sm md:text-base">
             {Initials}
           </div>
+
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-foreground truncate text-sm md:text-base">
               {Display_Name}
             </p>
-            <p className="text-xs text-muted-foreground truncate">{Email}</p>
+
+            <p className="text-xs text-muted-foreground truncate">
+              {Email}
+            </p>
           </div>
         </Container>
 
@@ -597,71 +658,83 @@ export function Settings_Page() {
     if (Active_Subcategory === "PrayerTimes") {
       return <Prayer_Times_Tab />;
     }
+
     if (Active_Subcategory === "Dua") {
       return <Dua_Tab />;
     }
+
     return null;
   };
 
-  const Render_Appearance_Content = () => {
+  const Render_UI_Content = () => {
     if (Active_Subcategory === "Element") {
       switch (Active_Element) {
         case "Button":
           return <Button_Appearance />;
+
         case "Segmented_Control":
           return <Segmented_Control_Appearance />;
+
         case "Container":
           return <Container_Appearance />;
+
         case "Accordion":
           return <Accordion_Appearance />;
+
+        case "Dropdown":
+          return <Dropdown_Appearance />;
+        case "Toggle_Switch":
+          return <Toggle_Switch_Appearance_Settings />;
+        case "Slider":
+          return <Slider_Appearance_Settings />;
+
+        case "Tooltip":
+          return <Tooltip_Appearance />;
+
+        case "Toast":
+          return <Toast_Appearance />;
+
         default:
           return null;
       }
     }
+
     if (Active_Subcategory === "General") {
       return <Theme_Section />;
     }
-    if (Active_Subcategory === "Page") {
-      if (element === "Navigation") return <Navigation_Section />;
-      if (element === "Page_Transition") return <Page_Transition_Section />;
-    }
-    return null;
-  };
 
-  const Render_Quran_Content = () => {
-    if (!Active_Subcategory) return null;
-    switch (Active_Subcategory) {
-      case "Audio":
-        return <Audio />;
-      case "Hifz":
-        return <Hifz />;
-      case "Layout":
-        return <Layout />;
-      case "Surah-Info":
-        return <Surah_Info />;
-      case "Tafsir":
-        return <Tafsir />;
-      case "Translation":
-        return <Translation />;
-      case "Transliteration":
-        return <Transliteration />;
-      case "WBW":
-        return <WBW />;
-      case "Arabic":
-      default:
-        return <Arabic />;
+    if (Active_Subcategory === "Page") {
+      switch (element) {
+        case "Navigation":
+          return <Navigation_Section />;
+
+        case "Quran":
+          return <Quran_Page />;
+
+        case "Page_Transition":
+          return <Page_Transition_Section />;
+
+        default:
+          return null;
+      }
     }
+
+    return null;
   };
 
   const Render_Hadith_Content = () => {
     if (!Active_Subcategory) return null;
+
     switch (Active_Subcategory) {
       case "Translation":
         return <Translation_Section />;
+
       case "Transliteration":
         return <Transliteration_Section />;
+
       case "WBW":
         return <WBW_Section />;
+
       case "Arabic":
       default:
         return <Arabic_Section />;
@@ -671,24 +744,41 @@ export function Settings_Page() {
   const Content = (
     <div className="w-full flex-1 min-w-0">
       {Active_Category === "Language" && <Language_Section />}
-      {Active_Category === "Accessibility" && <Accessibility_Section />}
+
+      {Active_Category === "Accessibility" && (
+        <Accessibility_Section />
+      )}
+
       {Active_Category === "Account" &&
         Active_Subcategory !== null &&
         Render_Account_Content()}
+
       {Active_Category === "Aid" && Render_Aid_Content()}
-      {Active_Category === "Appearance" && Render_Appearance_Content()}
-      {Active_Category === "Quran" && Render_Quran_Content()}
+
+      {Active_Category === "UI" && Render_UI_Content()}
+
       {Active_Category === "Hadith" && Render_Hadith_Content()}
     </div>
   );
 
   const View = Is_Mobile ? (
-    <Mobile On_Close={Handle_Close}>{Content}</Mobile>
+    <Mobile On_Close={Handle_Close}>
+      {Content}
+    </Mobile>
   ) : (
     <Desktop
       Active_Category={Active_Category}
       Active_Subcategory={Active_Subcategory}
-      Active_Child={Active_Element ?? (Active_Subcategory === "Page" && element && VALID_APPEARANCE_PAGES.includes(element as typeof VALID_APPEARANCE_PAGES[number]) ? element : null)}
+      Active_Child={
+        Active_Element ??
+        (Active_Subcategory === "Page" &&
+        element &&
+        VALID_UI_PAGES.includes(
+          element as (typeof VALID_UI_PAGES)[number]
+        )
+          ? element
+          : null)
+      }
       On_Category_Change={Handle_Category_Change}
       On_Subcategory_Change={Handle_Subcategory_Change}
       On_Child_Change={Handle_Child_Change}
@@ -699,7 +789,10 @@ export function Settings_Page() {
 
   return (
     <UI>
-      <div className="w-full" dir={Is_RTL ? "rtl" : "ltr"}>
+      <div
+        className="w-full"
+        dir={Is_RTL ? "rtl" : "ltr"}
+      >
         {View}
       </div>
     </UI>

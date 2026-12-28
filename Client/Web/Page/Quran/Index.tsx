@@ -1,4 +1,4 @@
-// Quran/Index.tsx
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -19,8 +19,8 @@ import { Tafsir_Dialog } from "@Web/Component/Dialog/Tafsir";
 import { Render_Surah_Dialog } from "@Web/Component/Dialog/Render-Quran/Index";
 import { Button } from "@Web/Component/UI/Button";
 import { Alert, Alert_Description } from "@Web/Component/UI/Alert";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Use_App } from "@Web/Context/App";
-import { Use_Audio } from "@Web/Context/Audio";
 import { Use_Reading_Progress } from "@/Hook/Use-Reading-Progress";
 import { Use_Reading_Session } from "@/Hook/Use-Reading-Session";
 import { Use_Quran_Goals } from "@/Hook/Use-Quran-Goals";
@@ -135,7 +135,7 @@ const Block = (Props: Block_Props) => {
     fontSize, Translation_Font_Size, Transliteration_Size, Quran_Font, Show_Arabic_Text,
     Ayah_Translation, Hover_Translation, Inline_Translation, Selected_Ayah_Transliterator,
     Hover_Transliteration, Inline_Transliteration, Hide_Ayaat, Hide_Verse_Markers,
-  } = Use_App();
+  } = Use_UI();
 
   const { Data, Error, Retry } = Use_Surah(Item.Surah, Config);
   const Ayah_References = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -275,7 +275,7 @@ const Quran = () => {
     layout, fontSize, Active_Translation_IDs, Selected_Ayah_Transliterator, Hover_Translation,
     Inline_Translation, Hover_Transliteration, Inline_Transliteration, Hide_Ayaat,
     Set_Hide_Ayaat, Record_Audio_Enabled, Hifz,
-  } = Use_App();
+  } = Use_UI();
 
   const Is_Page_Layout = layout === "page";
   const Items = useMemo(() => Build_Items(Is_Page_Layout), [Is_Page_Layout]);
@@ -449,7 +449,7 @@ const Quran = () => {
 
   // ---------- Audio en dialogen (onthouden hun eigen surah) ----------
 
-  const { stop: Stop_Current_Audio, Play_Full_Surah } = Use_Audio();
+  const { stop: Stop_Current_Audio, Play_Full_Surah } = Use_App();
   const [Audio, Set_Audio] = useState({ Open: false, Surah: Target_Surah });
   const [Info, Set_Info] = useState({ Open: false, Surah: 1 });
   const [Tafsir, Set_Tafsir] = useState({ Open: false, Surah: 1, Ayah_ID: 1 });

@@ -1,13 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Use_Page_Transition } from "@Web/Component/UI/Page_Transition/Provider";
 import { Page_Transition_Types } from "@Web/Component/UI/Page_Transition/Type/Index";
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Cover_Surface_Slot } from "@Web/Component/UI/Page_Transition/Cover_Surface";
 
-// Tekent de blijvende laag onder de paginainhoud, via het gekozen type.
-// Op een covered pagina krijgt de wrapper de class `dark` of `light` en
-// publiceert hij dezelfde zichtbare cover als Cover_Surface-context voor alle
-// onderliggende componenten, waaronder Buttons in een sidebar.
+// Tekent de blijvende hoofdcover onder de paginainhoud, via het gekozen type.
+// Deze laag gebruikt altijd Main_Cover_Theme; een nested Settings-cover heeft
+// een eigen overlay- en Panel-theme en mag de hoofdcover niet overschrijven.
 export const Page_Transition_Viewport = ({
   children,
   className,
@@ -15,8 +14,12 @@ export const Page_Transition_Viewport = ({
   children: ReactNode;
   className?: string;
 }) => {
-  const { Is_Covered: Provider_Covered, Cover_Is_Dark, Cover_Theme } =
-    Use_Page_Transition();
+  const {
+    Is_Covered: Provider_Covered,
+    Main_Cover_Is_Dark,
+    Main_Cover_Theme,
+    Cover_Stack_Depth,
+  } = Use_Page_Transition();
   const {
     Resolved_Theme,
     Page_Transition_Enabled,
@@ -34,19 +37,23 @@ export const Page_Transition_Viewport = ({
     Page_Transition_Enabled &&
     Type_Module.Persists_Cover &&
     Boolean(Cover_Layer);
-  // Zelfde thema als de provider gebruikt, zodat cover, overlay en tekst
-  // altijd dezelfde configuratie delen en meebewegen met het gekozen thema.
+  // De Viewport tekent uitsluitend de eerste/main cover. Een nested Settings-
+  // cover mag de configuratie van deze onderlaag daarom niet overschrijven.
   const Configuration =
-    Page_Transition_Customization[Cover_Theme ?? Resolved_Theme][
+    Page_Transition_Customization[Main_Cover_Theme ?? Resolved_Theme][
       Page_Transition_Type
     ];
-  const Theme_Class = Is_Covered ? (Cover_Is_Dark ? "dark" : "light") : "";
+  const Theme_Class = Is_Covered
+    ? Main_Cover_Is_Dark
+      ? "dark"
+      : "light"
+    : "";
 
-  // Dezelfde kleurmodus als de zichtbare page-cover. De Button gebruikt deze
-  // context om de tegenovergestelde Button-configuratie te kiezen.
+  // Surface-context van de hoofdcover. Binnen Settings kan het contentvlak
+  // deze context lokaal overschrijven met de actieve nested-cover.
   const Surface = Is_Covered
     ? {
-        Is_Dark: Cover_Is_Dark,
+        Is_Dark: Main_Cover_Is_Dark,
         Text_Color: Type_Module.Get_Text_Color(Configuration) ?? undefined,
       }
     : null;
@@ -80,6 +87,7 @@ export const Page_Transition_Viewport = ({
     <div
       className={`${className ?? ""} ${Theme_Class}`.trim()}
       data-covered={Is_Covered ? "true" : "false"}
+      data-cover-stack-depth={Cover_Stack_Depth}
       style={{
         position: "relative",
         display: "flex",

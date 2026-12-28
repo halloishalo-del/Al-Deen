@@ -3,11 +3,11 @@ import React, { memo, useMemo, useState, useRef, useLayoutEffect } from "react";
 import { Info, Video } from "lucide-react";
 import { Container } from "@Web/Component/UI/Container/Index";
 import { Button } from "@Web/Component/UI/Button/Index";
-import { Tooltip, Tooltip_Content, Tooltip_Provider, Tooltip_Trigger } from "@Web/Component/UI/Tooltip";
+import { Tooltip, Tooltip_Content, Tooltip_Provider, Tooltip_Trigger } from "@Web/Component/UI/Tooltip/Index";
 import { Use_Translation } from "@/Hook/Use-Translation";
 import type { Surah_Metadata } from "@/Library/Quran-Types";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Use_App } from "@Web/Context/App";
-import { Use_Audio } from "@Web/Context/Audio";
 import { Word_Tooltip, Use_Audio_Playback, Extract_Ayah_Number_From_Marker } from "../Utility";
 import { Bismillah } from "@Web/Component/Quran/Bismillah";
 import { Use_Cover_Surface } from "@Web/Component/UI/Page_Transition/Cover_Surface";
@@ -62,7 +62,7 @@ export const Page_Lines = memo(function Page_Lines({
   Justify_Lines = true,
   Show_Basmalah = false,
 }: Page_Lines_Properties & { Show_Basmalah?: boolean }) {
-  const { Hifz } = Use_App();
+  const { Hifz } = Use_UI();
   const Surface = Use_Cover_Surface();
   const Surface_Foreground_Color = Get_Surface_Foreground_Color(Surface);
   const Surface_Muted_Color = Get_Surface_Muted_Color(Surface);
@@ -78,7 +78,7 @@ export const Page_Lines = memo(function Page_Lines({
         : "normal"
       : undefined;
 
-  const { Active_Ayah, Active_Kalimah, Play_Ayah_Audio } = Use_Audio();
+  const { Active_Ayah, Active_Kalimah, Play_Ayah_Audio } = Use_App();
   const { Play_Kalimah_Audio, Is_Playing } = Use_Audio_Playback(Surah_Number);
 
   const Inline_Translation_Font_Size = 12;

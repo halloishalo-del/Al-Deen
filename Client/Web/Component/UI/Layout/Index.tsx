@@ -11,7 +11,7 @@ import { useLocation } from "react-router-dom";
 import { Header } from "./Header/Index.tsx";
 import { Page_Transition_Viewport } from "@Web/Component/UI/Page_Transition/Viewport";
 import { Use_Page_Transition_Optional } from "@Web/Component/UI/Page_Transition/Index";
-import { Use_UI } from "@Web/Context/UI";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Class_Names } from "@/Library/Utility";
 
 import Spotlight_Search from "@Web/Component/UI/Layout/Button/Search/Index";

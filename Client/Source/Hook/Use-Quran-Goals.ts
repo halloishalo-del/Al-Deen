@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/Integration/supabase/client";
-import { Use_Auth } from "@Web/Context/Auth";
-import { Toast } from "@/Hook/Use-Toast";
+import { Use_App } from "@Web/Context/App";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 
 export interface Quran_Goal {
   id: string;
@@ -78,7 +78,8 @@ export const GOAL_PRESETS: Goal_Preset[] = [
 ];
 
 export function Use_Quran_Goals() {
-  const { User } = Use_Auth();
+  const { User } = Use_App();
+
   const [Goals, Set_Goals] = useState<Quran_Goal[]>([]);
   const [Active_Goal, Set_Active_Goal] = useState<Quran_Goal | null>(null);
   const [Week_Progress, Set_Week_Progress] = useState<Goal_Progress[]>([]);
@@ -88,9 +89,12 @@ export function Use_Quran_Goals() {
     if (!User) {
       Set_Goals([]);
       Set_Active_Goal(null);
+      Set_Week_Progress([]);
       Set_Is_Loading(false);
       return;
     }
+
+    Set_Is_Loading(true);
 
     try {
       const { data, error } = await supabase
@@ -102,6 +106,7 @@ export function Use_Quran_Goals() {
       if (error) throw error;
 
       const Goals_Data = (data || []) as Quran_Goal[];
+
       Set_Goals(Goals_Data);
       Set_Active_Goal(Goals_Data.find((g) => g.Is_Active) || null);
     } catch (error) {
@@ -120,19 +125,22 @@ export function Use_Quran_Goals() {
     try {
       const today = new Date();
       const Week_Start = new Date(today);
+
       Week_Start.setDate(today.getDate() - today.getDay());
-      
+
       const { data, error } = await supabase
         .from("goal_progress")
         .select("*")
         .eq("Goal_ID", Active_Goal.id)
+        .eq("User_ID", User.id)
         .gte("date", Week_Start.toISOString().split("T")[0])
         .order("date", { ascending: true });
 
       if (error) throw error;
+
       Set_Week_Progress((data || []) as Goal_Progress[]);
     } catch (error) {
-      console.error("error fetching week Render_Progress:", error);
+      console.error("error fetching week progress:", error);
     }
   }, [User, Active_Goal]);
 
@@ -154,17 +162,20 @@ export function Use_Quran_Goals() {
     if (!User) return null;
 
     try {
-      // Deactivate existing Goals
       if (Active_Goal) {
-        await supabase
+        const { error: Deactivate_Error } = await supabase
           .from("quran_goals")
-          .Update({ Is_Active: false })
-          .eq("id", Active_Goal.id);
+          .update({ Is_Active: false })
+          .eq("id", Active_Goal.id)
+          .eq("User_ID", User.id);
+
+        if (Deactivate_Error) throw Deactivate_Error;
       }
 
       const Start_Date = new Date().toISOString().split("T")[0];
+
       let End_Date: string | null = null;
-      
+
       if (Duration) {
         const end = new Date();
         end.setDate(end.getDate() + Duration);
@@ -190,14 +201,31 @@ export function Use_Quran_Goals() {
       if (error) throw error;
 
       const New_Goal = data as Quran_Goal;
-      Set_Goals((prev) => [New_Goal, ...prev.map((g) => ({ ...g, Is_Active: false }))]);
+
+      Set_Goals((prev) => [
+        New_Goal,
+        ...prev.map((g) => ({ ...g, Is_Active: false })),
+      ]);
+
       Set_Active_Goal(New_Goal);
-      Toast({ title: "Goal created successfully!" });
+
+      Toast.show({ title: "Goal created successfully!" });
+
       return New_Goal;
     } catch (error: any) {
       console.error("error creating goal:", error);
-      const Message = error?.message || error?.error_description || "Failed to create goal";
-      Toast({ title: "Failed to create goal", description: Message, variant: "destructive" });
+
+      const Message =
+        error?.message ||
+        error?.error_description ||
+        "Failed to create goal";
+
+      Toast.show({
+        title: "Failed to create goal",
+        description: Message,
+        variant: "destructive",
+      });
+
       return null;
     }
   };
@@ -207,24 +235,28 @@ export function Use_Quran_Goals() {
 
     try {
       const today = new Date().toISOString().split("T")[0];
-      
-      const { data: existing } = await supabase
+
+      const { data: existing, error: Fetch_Error } = await supabase
         .from("goal_progress")
         .select("*")
         .eq("Goal_ID", Active_Goal.id)
+        .eq("User_ID", User.id)
         .eq("date", today)
-        .single();
+        .maybeSingle();
+
+      if (Fetch_Error) throw Fetch_Error;
 
       if (existing) {
-        // Toggle completion
         const { error } = await supabase
           .from("goal_progress")
-          .Update({ completed: !(existing as Goal_Progress).completed })
-          .eq("id", (existing as Goal_Progress).id);
+          .update({
+            completed: !(existing as Goal_Progress).completed,
+          })
+          .eq("id", (existing as Goal_Progress).id)
+          .eq("User_ID", User.id);
 
         if (error) throw error;
       } else {
-        // Create new Render_Progress entry
         const { error } = await supabase
           .from("goal_progress")
           .insert({
@@ -237,22 +269,17 @@ export function Use_Quran_Goals() {
         if (error) throw error;
       }
 
-      // Update streak
-      const New_Streak = Active_Goal.Current_Streak + 1;
-      await supabase
-        .from("quran_goals")
-        .Update({
-          Current_Streak: New_Streak,
-          Longest_Streak: Math.max(New_Streak, Active_Goal.Longest_Streak),
-        })
-        .eq("id", Active_Goal.id);
+      await Fetch_Goals();
+      await Fetch_Week_Progress();
 
-      Fetch_Goals();
-      Fetch_Week_Progress();
-      Toast({ title: "Progress updated!" });
+      Toast.show({ title: "Progress updated!" });
     } catch (error) {
-      console.error("error updating Render_Progress:", error);
-      Toast({ title: "Failed to Update Render_Progress", variant: "destructive" });
+      console.error("error updating progress:", error);
+
+      Toast.show({
+        title: "Failed to update progress",
+        variant: "destructive",
+      });
     }
   };
 
@@ -263,18 +290,26 @@ export function Use_Quran_Goals() {
       const { error } = await supabase
         .from("quran_goals")
         .delete()
-        .eq("id", Goal_ID);
+        .eq("id", Goal_ID)
+        .eq("User_ID", User.id);
 
       if (error) throw error;
 
       Set_Goals((prev) => prev.filter((g) => g.id !== Goal_ID));
+
       if (Active_Goal?.id === Goal_ID) {
         Set_Active_Goal(null);
+        Set_Week_Progress([]);
       }
-      Toast({ title: "Goal deleted" });
+
+      Toast.show({ title: "Goal deleted" });
     } catch (error) {
       console.error("error deleting goal:", error);
-      Toast({ title: "Failed to delete goal", variant: "destructive" });
+
+      Toast.show({
+        title: "Failed to delete goal",
+        variant: "destructive",
+      });
     }
   };
 

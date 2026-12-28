@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Use_Cover_Surface } from "@Web/Component/UI/Page_Transition/Cover_Surface";
-import { Use_App } from "@Web/Context/App";
+import { Use_UI } from "@Web/Context/UI/Index";
 import { Word_Tooltip, Use_Audio_Playback } from "@Web/Component/Quran/Layout/Utility";
 import type { Bismillah_Kalimah } from "./Layout/Types";
 
@@ -32,7 +32,7 @@ export function Bismillah({
   Inline_Translation_Size = 12,
   Inline_Transliteration_Size = 12,
 }: Bismillah_Properties) {
-  const { Hover_Recitation } = Use_App();
+  const { Hover_Recitation } = Use_UI();
   const Surface = Use_Cover_Surface();
   const Surface_Foreground_Color = Surface
     ? Surface.Text_Color ?? (Surface.Is_Dark ? "hsl(210 5% 94%)" : "hsl(210 5% 4%)")

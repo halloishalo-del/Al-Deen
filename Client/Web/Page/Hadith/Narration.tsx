@@ -4,12 +4,11 @@ import { Layout } from "@Web/Component/UI/Layout/Index";
 import { Copy, Share2, BookmarkPlus, Bookmark, ChevronLeft, ChevronRight } from "lucide-react";
 import { Use_App } from "@Web/Context/App";
 import { Use_Bookmarks } from "@/Hook/Use-Bookmarks";
-import { Use_Auth } from "@Web/Context/Auth";
 import { Use_Translation } from "@/Hook/Use-Translation";
-import { Toast } from "@/Hook/Use-Toast";
+import { Toast } from "@Web/Component/UI/Toast/Index";
 import { Container } from "@Web/Component/UI/Container";
 import { Button } from "@Web/Component/UI/Button";
-import { Tooltip } from "@Web/Component/UI/Tooltip";
+import { Tooltip } from "@Web/Component/UI/Tooltip/Index";
 import { Share_Dialog } from "@Web/Component/Dialog/Share";
 import { useState, useMemo } from "react";
 
@@ -58,9 +57,9 @@ const Narration = () => {
   }>();
 
   const { t } = Use_Translation();
-  const { User: User_Context } = Use_Auth();
   const { Bookmarks: Bookmarks_List, Add_Bookmark, Remove_Bookmark } = Use_Bookmarks();
   const {
+    User: User_Context,
     Show_Hadith_Translation: Show_Hadith_Translation_Flag,
     Show_Hadith_Transliteration: Show_Hadith_Transliteration_Flag,
     Hadith_Arabic_Font_Size: Hadith_Arabic_Font_Size,
@@ -222,7 +221,7 @@ const Narration = () => {
 
   const Handle_Bookmark_Action = async (): Promise<void> => {
     if (!User_Context) {
-      Toast({ title: "Sign in required", description: "Please sign in to bookmark Hadith" });
+      Toast.show({ title: "Sign in required", description: "Please sign in to bookmark Hadith" });
       return;
     }
     if (Is_Bookmarked_Flag) {
@@ -244,7 +243,7 @@ const Narration = () => {
     Formatted_Clipboard_Text += `\n\n— ${Target_Collection.Name} ${Narration_Data.ID}`;
 
     navigator.clipboard.writeText(Formatted_Clipboard_Text);
-    Toast({ title: t.Quran.copy, description: "Hadith copied to clipboard" });
+    Toast.show({ title: t.Quran.copy, description: "Hadith copied to clipboard" });
   };
 
   const Arabic_Words_List = Arabic_Text_Content.trim().split(/\s+/);
